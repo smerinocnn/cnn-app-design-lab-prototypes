@@ -228,7 +228,7 @@ export function App() {
         <aside className="rail">
           <p className="rail-kicker">Prototype controls</p>
           <h1>World News Concierge</h1>
-          <p className="rail-note">Stories are illustrative scenarios, not a live newscast. Calendar and device actions stay inside this prototype.</p>
+          <p className="rail-note">Headlines are from CNN's homepage on December 1, 2026. The briefing is a short retelling. Calendar and device actions stay inside this prototype.</p>
           <fieldset>
             <legend>Time of day</legend>
             <div className="seg">

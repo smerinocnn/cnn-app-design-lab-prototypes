@@ -152,7 +152,7 @@ export function Article({ storyId, onBack, navigate }) {
         <div className="prose">
           {story.paragraphs.map((paragraph) => <p key={paragraph}>{paragraph}</p>)}
         </div>
-        <p className="foot">Illustrative scenario for this prototype, written so the flow can be judged. Not a live report.</p>
+        <p className="foot">Headlines from CNN's homepage on December 1, 2026. This briefing is a short retelling, not the full article.</p>
         <p className="group-label">Continue</p>
         <div className="actions">
           {story.audio && <button className="chip glass" onClick={() => navigate("#/audio/shipping")}>Play the briefing</button>}
@@ -173,8 +173,8 @@ export function Infographic({ onBack, navigate }) {
       <div className="scroll">
         <p className="kicker">Infographic · 3 min</p>
         <div className="facts-head">
-          <h1>How a delay becomes a price</h1>
-          <p className="dek">Four figures for the story you already heard. The point is the path, not the volume.</p>
+          <h1>Why this rain is more dangerous on a burn scar</h1>
+          <p className="dek">Four figures from this morning's flood story. The point is the ground under the rain, not the volume.</p>
         </div>
         <ol className="facts">
           {story.facts.map((fact) => (
@@ -185,7 +185,7 @@ export function Infographic({ onBack, navigate }) {
             </li>
           ))}
         </ol>
-        <p className="foot">Figures are illustrative, for the prototype scenario.</p>
+        <p className="foot">Figures are taken from CNN's homepage reporting on December 1, 2026.</p>
         <div className="actions">
           <button className="chip glass" onClick={() => navigate("#/video/shipping")}>Watch the short video</button>
           <button className="chip glass" onClick={() => navigate("#/watch/lane-explainer")}>Watch the longer piece</button>
