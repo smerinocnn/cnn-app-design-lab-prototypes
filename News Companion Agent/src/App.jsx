@@ -8,8 +8,10 @@ import {
   loadSaved,
 } from "./data.js";
 import { StatusBar, MiniPlayer } from "./components/Chrome.jsx";
+import { TabBar } from "./components/TabBar.jsx";
 import { Onboarding } from "./screens/Onboarding.jsx";
 import { Home } from "./screens/Home.jsx";
+import { TodayFeed, VideoTab, YouTab } from "./screens/Shell.jsx";
 import { Article, AudioScreen, Infographic, LiveScreen, Longform, ShortVideo } from "./screens/Players.jsx";
 import { Schedule } from "./screens/Schedule.jsx";
 
@@ -41,13 +43,16 @@ function parseRoute(hash) {
   if (parts[0] === "watch") return { name: "watch", id: parts[1] || "harbor" };
   if (parts[0] === "live") return { name: "live", id: "international" };
   if (parts[0] === "schedule") return { name: "schedule", id: parts[1] || "shipping", daypart: null };
-  return { name: "home", daypart: "morning", variant: "conversation" };
+  if (parts[0] === "app" && parts[1] === "video") return { name: "video-tab" };
+  if (parts[0] === "app" && parts[1] === "you") return { name: "you" };
+  if (parts[0] === "app") return { name: "today" };
+  return { name: "today" };
 }
 
 function useHash() {
-  const [hash, setHash] = useState(() => window.location.hash || "#/onboarding");
+  const [hash, setHash] = useState(() => window.location.hash || "#/app/today");
   useEffect(() => {
-    const onChange = () => setHash(window.location.hash || "#/onboarding");
+    const onChange = () => setHash(window.location.hash || "#/app/today");
     window.addEventListener("hashchange", onChange);
     return () => window.removeEventListener("hashchange", onChange);
   }, []);
@@ -172,7 +177,13 @@ export function App() {
   };
 
   const showMini = Boolean(playback.key) && playback.href !== hash && route.name !== "schedule" && (playback.progress > 0 || playback.playing);
-  const time = times[route.name === "home" ? route.daypart : lens.daypart] || "9:41";
+  const time = route.name === "today" ? "9:41" : times[route.name === "home" ? route.daypart : lens.daypart] || "9:41";
+  const showTabs = ["today", "video-tab", "you", "home", "onboarding"].includes(route.name);
+  const tab = route.name === "today" ? "today" : route.name === "video-tab" ? "video" : route.name === "you" ? "you" : "search";
+  const openSearch = () => {
+    if (!profile.onboarded) navigate("#/onboarding");
+    else navigate(`#/${lens.daypart}/${lens.variant}`);
+  };
 
   let screen = null;
   if (route.name === "onboarding") {
@@ -196,6 +207,12 @@ export function App() {
         }}
       />
     );
+  } else if (route.name === "today") {
+    screen = <TodayFeed navigate={navigate} />;
+  } else if (route.name === "video-tab") {
+    screen = <VideoTab navigate={navigate} />;
+  } else if (route.name === "you") {
+    screen = <YouTab profile={profile} />;
   } else if (route.name === "home" || route.name === "schedule") {
     screen = (
       <Home
@@ -278,7 +295,7 @@ export function App() {
           </fieldset>
           <button className="rail-reset" onClick={replay}>Replay onboarding</button>
         </aside>
-        <div className="bezel" data-mini={showMini ? "true" : "false"}>
+        <div className="bezel" data-mini={showMini ? "true" : "false"} data-tabs={showTabs ? "true" : "false"}>
           <StatusBar time={time} />
           <div className="screen" key={route.name === "schedule" ? "schedule-under" : hash}>
             {screen}
@@ -290,6 +307,15 @@ export function App() {
               profile={profile}
               onSave={setSaved}
               onClose={() => navigate(homeHref)}
+            />
+          )}
+          {showTabs && (
+            <TabBar
+              tab={tab}
+              onToday={() => navigate("#/app/today")}
+              onVideo={() => navigate("#/app/video")}
+              onYou={() => navigate("#/app/you")}
+              onSearch={openSearch}
             />
           )}
           {showMini && (

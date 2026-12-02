@@ -1,3 +1,5 @@
+import logo from "./assets/cnn-logo.svg";
+
 const paths = {
   back: <path d="M15 5 8 12l7 7" />,
   play: <path d="M9 6.5v11l9-5.5-9-5.5Z" />,
@@ -73,5 +75,5 @@ export function Icon({ name, size = 22 }) {
 }
 
 export function Mark() {
-  return <span className="mark">CNN</span>;
+  return <img className="cnn-logo" src={logo} alt="CNN" />;
 }
