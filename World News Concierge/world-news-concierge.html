@@ -1,0 +1,3629 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<title>World News Concierge — Prototype</title>
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+<meta name="description" content="A personalized World News iOS concierge prototype — adaptive, conversational, time-of-day aware." />
+
+<!-- PWA: Apple meta tags so iOS Add-to-Home-Screen launches in standalone mode -->
+<meta name="apple-mobile-web-app-capable" content="yes" />
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+<meta name="apple-mobile-web-app-title" content="WN Concierge" />
+<meta name="theme-color" content="#f3ede4" media="(prefers-color-scheme: light)" />
+<meta name="theme-color" content="#0a0a0c" media="(prefers-color-scheme: dark)" />
+<meta name="format-detection" content="telephone=no" />
+
+<!-- Vossi UI Kit uses CNN Sans Display. Fall back to Inter (closest free
+     equivalent) and system fonts for offline use. -->
+<link rel="preconnect" href="https://fonts.googleapis.com" />
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
+
+<!-- Inline Apple touch icon -->
+<link rel="apple-touch-icon" href="data:image/svg+xml;utf8,%3Csvg%20xmlns%3D'http%3A//www.w3.org/2000/svg'%20viewBox%3D'0%200%20512%20512'%3E%3Crect%20width%3D'512'%20height%3D'512'%20rx%3D'115'%20fill%3D'%230a0a0c'/%3E%3Cpath%20d%3D'M256%2096%20L286%20226%20L416%20256%20L286%20286%20L256%20416%20L226%20286%20L96%20256%20L226%20226%20Z'%20fill%3D'%23f3ede4'/%3E%3Cpath%20d%3D'M396%20104%20L406%20140%20L442%20150%20L406%20160%20L396%20196%20L386%20160%20L350%20150%20L386%20140%20Z'%20fill%3D'%23f3ede4'%20opacity%3D'0.65'/%3E%3C/svg%3E" />
+
+<!-- Inline Web App Manifest -->
+<link rel="manifest" href='data:application/manifest+json;charset=utf-8,{"name"%3A"World News Concierge"%2C"short_name"%3A"WN Concierge"%2C"display"%3A"standalone"%2C"orientation"%3A"portrait"%2C"start_url"%3A"."%2C"background_color"%3A"%230a0a0c"%2C"theme_color"%3A"%230a0a0c"%2C"icons"%3A[{"src"%3A"data%3Aimage%2Fsvg%2Bxml%3Bbase64%2CPHN2ZyB4bWxucz0naHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmcnIHZpZXdCb3g9JzAgMCA1MTIgNTEyJz48cmVjdCB3aWR0aD0nNTEyJyBoZWlnaHQ9JzUxMicgcng9JzExNScgZmlsbD0nIzBhMGEwYycvPjxwYXRoIGQ9J00yNTYgOTYgTDI4NiAyMjYgTDQxNiAyNTYgTDI4NiAyODYgTDI1NiA0MTYgTDIyNiAyODYgTDk2IDI1NiBMMjI2IDIyNiBaJyBmaWxsPScjZjNlZGU0Jy8+PC9zdmc+"%2C"sizes"%3A"any"%2C"type"%3A"image%2Fsvg%2Bxml"}]}' />
+
+<style>
+/* =========================================================
+   World News Concierge — single-file prototype
+   ---------------------------------------------------------
+   Layout
+     - desktop: left control rail + centered iPhone frame
+     - standalone (PWA): hides rail, phone is full-bleed, a
+       floating button reveals the rail in a sheet.
+   ========================================================= */
+
+/* ---------- Tokens ----------
+   Styled to match the Vossi (CNN-branded) Mobile Apps UI Kit 2.0.
+   - Accent:     CNN red  #d50000   (type/accent)
+   - Text:       #0c0c0c primary, #404040 tertiary, #6e6e6e quaternary
+   - Surface:    #ffffff  (bg/primary)
+   - Inverse10:  rgba(12,12,12,0.10) (selected liquid-glass tab fill)
+   - Type:       CNN Sans Display (with safe system fallbacks)
+*/
+:root {
+  /* Vossi semantic tokens (mirrors Figma variables — Light Mode resolved
+     values pulled from "Home Feed - iOS / Light Mode", node 20003:10305). */
+  --vossi-accent:        #d50000;  /* theme/semantic/color/accent/primary */
+  --vossi-accent-soft:   #fde8e8;
+  --vossi-type-primary:  #0c0c0c;  /* type/primary */
+  --vossi-type-secondary:#262626;  /* (no direct Figma equiv; mid-step gray) */
+  --vossi-type-tertiary: #404040;  /* type/tertiary  + icon/tertiary */
+  --vossi-type-quat:     #6e6e6e;  /* type/quartenary + icon/quartenary */
+  --vossi-bg-primary:    #ffffff;  /* bg/primary */
+  --vossi-bg-secondary:  #f8f8f8;  /* bg/secondary */
+  --vossi-bg-tertiary:   #e6e6e6;  /* bg/tertiary */
+  --vossi-line:          #e6e6e6;  /* border/senary */
+  --vossi-inverse-10:    rgba(12,12,12,0.10);  /* transparency/inverse/10% */
+  --vossi-inverse-5:     rgba(12,12,12,0.05);
+  --vossi-cnn-logo:      #cc0000;  /* components/navigation/cnn_logo */
+  --vossi-glass-mat:     rgba(255,255,255,0.6);  /* glassMaterial */
+  --vossi-shadow-top:    0 -2px 8px rgba(12,12,12,0.10);
+  --vossi-shadow-card:   0 2px 8px rgba(12,12,12,0.06), 0 8px 24px rgba(12,12,12,0.04);
+  --vossi-shadow-medium: 0 4px 12px rgba(12,12,12,0.10);  /* shadow/medium */
+
+  /* Page (around the phone) — Vossi clean light surface */
+  --page-bg: #fafafa;
+  --page-bg-2: #f0f0f0;
+  --page-text: var(--vossi-type-primary);
+  --page-text-dim: var(--vossi-type-quat);
+  --page-line: var(--vossi-line);
+  --page-card: var(--vossi-bg-primary);
+  --page-accent: var(--vossi-accent);
+
+  /* Phone surface tokens */
+  --p-text:       var(--vossi-type-primary);
+  --p-text-2:     var(--vossi-type-tertiary);
+  --p-text-3:     var(--vossi-type-quat);
+  --p-bg:         var(--vossi-bg-primary);
+  --p-elevated:   rgba(255,255,255,0.78);
+  --p-elevated-2: rgba(255,255,255,0.92);
+  --p-line:       var(--vossi-inverse-10);
+  --p-line-2:     rgba(255,255,255,0.55);
+  --p-accent:     var(--vossi-accent);
+  --p-accent-soft:var(--vossi-accent-soft);
+
+  /* Glass — refined to Vossi "Liquid Glass" feel (cleaner whites) */
+  --glass-fill:        rgba(255,255,255,0.66);
+  --glass-fill-strong: rgba(255,255,255,0.86);
+  --glass-stroke:      rgba(255,255,255,0.6);
+  --glass-stroke-2:    rgba(12,12,12,0.06);
+  --glass-shadow:      0 8px 24px rgba(12,12,12,0.08), 0 1px 0 rgba(255,255,255,0.7) inset;
+  --glass-blur:        blur(28px) saturate(180%);
+
+  /* Time of day backdrops (the warm/cool/dusk feel) */
+  --backdrop-morning: radial-gradient(120% 80% at 80% 0%, #ffd6a5 0%, transparent 55%),
+                       radial-gradient(110% 70% at 0% 30%, #ffc6c4 0%, transparent 60%),
+                       radial-gradient(140% 90% at 50% 110%, #fff0d9 0%, transparent 60%),
+                       linear-gradient(180deg, #fbe6cc, #f5e1d6 60%, #f1d8c6);
+  --backdrop-midday:  radial-gradient(110% 80% at 80% 10%, #cfe6ff 0%, transparent 60%),
+                       radial-gradient(120% 70% at 10% 30%, #d9e0ff 0%, transparent 55%),
+                       linear-gradient(180deg, #e9eef9, #dde4f3 60%, #d2dbef);
+  --backdrop-evening: radial-gradient(120% 80% at 80% 0%, #6f5fa6 0%, transparent 55%),
+                       radial-gradient(120% 80% at 0% 30%, #b85284 0%, transparent 55%),
+                       radial-gradient(140% 90% at 50% 110%, #1f1933 0%, transparent 55%),
+                       linear-gradient(180deg, #2a1f3d, #1a1530 60%, #100c20);
+  --backdrop-neutral: radial-gradient(110% 80% at 80% 0%, #fff 0%, transparent 60%),
+                       radial-gradient(110% 80% at 10% 60%, #ece5d8 0%, transparent 60%),
+                       linear-gradient(180deg, #f6f1e8, #ece5d8);
+  /* CNN-branded dark surface for Home A (Pure chat). Evokes the All Access
+     launch art: deep charcoal base with a CNN-red light bloom in the upper-
+     right and a crimson ember at the lower-left for cinematic depth. */
+  --backdrop-pulse:   radial-gradient(85% 65% at 90% 5%, rgba(213, 0, 0, 0.62) 0%, rgba(120, 0, 10, 0.28) 35%, transparent 60%),
+                       radial-gradient(70% 55% at 10% 95%, rgba(80, 0, 5, 0.55) 0%, transparent 60%),
+                       radial-gradient(110% 80% at 50% 60%, rgba(0,0,0,0) 0%, rgba(0,0,0,0.35) 75%),
+                       linear-gradient(170deg, #14060a 0%, #0a0608 50%, #050304 100%);
+}
+
+[data-theme="dark"] {
+  /* Vossi Dark Mode — resolved values pulled from "Home Feed - iOS / Dark
+     Mode", node 20003:10306. Vossi token names are kept in comments. */
+
+  /* Vossi semantic overrides (dark mode flips of bg, line, accent, logo) */
+  --vossi-type-primary:  #ffffff;  /* type/primary */
+  --vossi-type-secondary:#262626;  /* (kept for surfaces using it as a panel) */
+  --vossi-type-tertiary: #e6e6e6;  /* type/tertiary  + icon/tertiary */
+  --vossi-type-quat:     #b1b1b1;  /* type/quartenary + icon/quartenary */
+  --vossi-bg-primary:    #000000;  /* bg/primary */
+  --vossi-bg-secondary:  #262626;  /* bg/secondary */
+  --vossi-bg-tertiary:   #404040;  /* bg/tertiary */
+  --vossi-line:          #404040;  /* border/senary */
+  --vossi-inverse-10:    rgba(255,255,255,0.10);  /* transparency/inverse/10% */
+  --vossi-inverse-5:     rgba(255,255,255,0.05);
+  --vossi-cnn-logo:      #ffffff;  /* components/navigation/cnn_logo (dark flips to white) */
+  --vossi-glass-mat:     rgba(12,12,12,0.6);      /* glassMaterial */
+
+  --page-bg: #000000;
+  --page-bg-2: #161616;
+  --page-text: var(--vossi-type-primary);
+  --page-text-dim: var(--vossi-type-quat);
+  --page-line: var(--vossi-line);
+  --page-card: rgba(22,22,22,0.85);
+
+  --p-text:       var(--vossi-type-primary);      /* #ffffff */
+  --p-text-2:     var(--vossi-type-tertiary);     /* #e6e6e6 */
+  --p-text-3:     var(--vossi-type-quat);         /* #b1b1b1 */
+  --p-bg:         var(--vossi-bg-primary);        /* #000000 */
+  --p-elevated:   rgba(38,38,38,0.65);
+  --p-elevated-2: rgba(38,38,38,0.85);
+  --p-line:       var(--vossi-line);              /* #404040 */
+  --p-line-2:     rgba(255,255,255,0.10);
+  --p-accent:     #ff3f3f;                         /* type/accent + icon/accent (dark) */
+  --p-accent-soft:rgba(213,0,0,0.18);
+
+  --glass-fill:        rgba(28,28,28,0.55);
+  --glass-fill-strong: rgba(28,28,28,0.80);
+  --glass-stroke:      rgba(255,255,255,0.12);
+  --glass-stroke-2:    rgba(0,0,0,0.4);
+  --glass-shadow:      0 8px 24px rgba(0,0,0,0.50), 0 1px 0 rgba(255,255,255,0.08) inset;
+}
+
+/* The phone sets which backdrop is active */
+[data-tone="morning"]  { --p-backdrop: var(--backdrop-morning); --p-status-text:#1a1a1d; }
+[data-tone="midday"]   { --p-backdrop: var(--backdrop-midday);  --p-status-text:#1a1a1d; }
+[data-tone="evening"]  { --p-backdrop: var(--backdrop-evening); --p-status-text:#f1ece2; --p-text:#f1ece2; --p-text-2:#bdb6c8; --p-text-3:#8a8398; --p-line:rgba(255,255,255,0.10); --glass-fill:rgba(20,15,32,0.45); --glass-fill-strong:rgba(20,15,32,0.72); --glass-stroke:rgba(255,255,255,0.12); }
+/* Home A (Pure chat) — CNN All Access dark surface. Mirrors the evening tone's
+   dark-surface token overrides (text/glass/line) but with a red-leaning glass
+   tint that picks up the CNN-red bloom in the backdrop. */
+[data-tone="pulse"]    { --p-backdrop: var(--backdrop-pulse);   --p-status-text:#f1ece2; --p-text:#f4eef0; --p-text-2:#cdb8ba; --p-text-3:#8e7d80; --p-line:rgba(255,255,255,0.08); --glass-fill:rgba(28,8,12,0.50); --glass-fill-strong:rgba(28,8,12,0.78); --glass-stroke:rgba(255,255,255,0.10); }
+/* Home (variants B/C) — flat surface (white in light, black in dark).
+   --p-bg already resolves to --vossi-bg-primary which flips per theme. */
+[data-tone="neutral"]  { --p-backdrop: var(--p-bg); --p-status-text:#1a1a1d; }
+[data-theme="dark"] [data-tone="neutral"] { --p-status-text:#f1ece2; }
+[data-tone="neutral"] .scenic::after { display: none; }
+
+/* ---------- Reset ---------- */
+*, *::before, *::after { box-sizing: border-box; }
+html, body { margin: 0; padding: 0; height: 100%; }
+body {
+  background: var(--page-bg);
+  color: var(--page-text);
+  font-family: "CNN Sans Display", "CNN Sans", "Inter", -apple-system, BlinkMacSystemFont, "SF Pro Display", "SF Pro Text", "Segoe UI", system-ui, sans-serif;
+  font-size: 14px;
+  line-height: 1.4;
+  letter-spacing: -0.005em;
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+  overflow-x: hidden;
+}
+button { font: inherit; color: inherit; background: none; border: none; padding: 0; cursor: pointer; }
+button:focus-visible { outline: 2px solid var(--p-accent); outline-offset: 2px; border-radius: 4px; }
+svg { display: block; }
+
+/* ---------- Page layout ---------- */
+.layout {
+  display: grid;
+  grid-template-columns: 320px 1fr;
+  min-height: 100vh;
+  gap: 0;
+}
+.rail {
+  position: sticky;
+  top: 0;
+  align-self: start;
+  height: 100vh;
+  padding: 28px 24px;
+  border-right: 1px solid var(--page-line);
+  background: linear-gradient(180deg, var(--page-bg), var(--page-bg-2));
+  overflow-y: auto;
+  z-index: 10;
+}
+.stage {
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 40px;
+  min-height: 100vh;
+  background:
+    radial-gradient(60% 50% at 50% 0%, rgba(255,255,255,0.6), transparent 70%),
+    var(--page-bg);
+}
+[data-theme="dark"] .stage {
+  background:
+    radial-gradient(60% 50% at 50% 0%, rgba(60,60,70,0.4), transparent 70%),
+    var(--page-bg);
+}
+
+.stage-footer {
+  position: absolute;
+  bottom: 12px;
+  left: 50%;
+  transform: translateX(-50%);
+  font-size: 11px;
+  color: var(--page-text-dim);
+  letter-spacing: 0.02em;
+}
+
+/* ---------- Rail components ---------- */
+.brand {
+  display: flex;
+  gap: 10px;
+  align-items: center;
+  margin-bottom: 24px;
+}
+.brand-mark {
+  width: 36px; height: 36px; border-radius: 6px;
+  background: var(--vossi-accent);
+  color: #fff;
+  display: grid; place-items: center;
+  box-shadow: 0 2px 6px rgba(213,0,0,0.25);
+}
+.brand-mark svg { width: 18px; height: 18px; }
+.brand-title {
+  font-size: 14px;
+  font-weight: 800;
+  letter-spacing: -0.01em;
+  text-transform: uppercase;
+}
+.brand-sub {
+  font-size: 11px;
+  color: var(--page-text-dim);
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+}
+.rail h3 {
+  margin: 22px 0 10px;
+  font-size: 11px;
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
+  color: var(--page-text-dim);
+  font-weight: 600;
+}
+.seg {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  background: var(--page-bg-2);
+  border: 1px solid var(--page-line);
+  border-radius: 10px;
+  padding: 4px;
+}
+.seg button {
+  flex: 1 1 auto;
+  min-height: 28px;
+  font-size: 12px;
+  padding: 6px 10px;
+  border-radius: 7px;
+  color: var(--page-text-dim);
+  font-weight: 500;
+  letter-spacing: -0.005em;
+}
+.seg button[aria-pressed="true"] {
+  background: var(--page-text);
+  color: var(--page-bg);
+  font-weight: 600;
+}
+.row {
+  display: flex; gap: 8px; align-items: center;
+}
+.step-row {
+  display: grid; grid-template-columns: 1fr auto 1fr; gap: 8px; align-items: center;
+}
+.step-btn {
+  height: 32px;
+  border: 1px solid var(--page-line);
+  background: var(--page-bg);
+  border-radius: 8px;
+  display: grid; place-items: center;
+  color: var(--page-text);
+}
+.step-btn:disabled { opacity: 0.4; cursor: not-allowed; }
+.step-count {
+  text-align: center; font-size: 12px; font-variant-numeric: tabular-nums;
+  color: var(--page-text-dim);
+}
+.toggle-row {
+  display: flex; justify-content: space-between; align-items: center;
+  padding: 10px 12px;
+  border: 1px solid var(--page-line);
+  border-radius: 10px;
+  background: var(--page-bg);
+}
+.toggle-row + .toggle-row { margin-top: 6px; }
+.toggle-label { font-size: 12px; color: var(--page-text); font-weight: 500; }
+.toggle-sub { font-size: 11px; color: var(--page-text-dim); margin-top: 1px; }
+.toggle {
+  width: 36px; height: 22px; border-radius: 999px;
+  background: var(--page-line); position: relative;
+  transition: background .12s ease; flex-shrink: 0;
+}
+.toggle::after {
+  content: ""; position: absolute; top: 2px; left: 2px;
+  width: 18px; height: 18px; border-radius: 999px;
+  background: #fff;
+  transition: transform .12s ease;
+  box-shadow: 0 1px 3px rgba(0,0,0,0.18);
+}
+.toggle[aria-pressed="true"] { background: var(--page-accent); }
+.toggle[aria-pressed="true"]::after { transform: translateX(14px); }
+
+.legend {
+  margin-top: 4px;
+  border: 1px solid var(--page-line);
+  border-radius: 10px;
+  padding: 10px;
+  background: var(--page-bg);
+}
+.legend ol { margin: 0; padding: 0 0 0 18px; }
+.legend li { font-size: 12px; padding: 3px 0; color: var(--page-text-dim); cursor: pointer; }
+.legend li.is-active { color: var(--page-text); font-weight: 600; }
+.legend li:hover { color: var(--page-text); }
+
+.reset-btn {
+  margin-top: 12px;
+  width: 100%;
+  height: 32px;
+  border-radius: 8px;
+  border: 1px solid var(--page-line);
+  font-size: 12px;
+  color: var(--page-text-dim);
+}
+.reset-btn:hover { color: var(--page-text); }
+
+/* ---------- Phone frame ---------- */
+.device-wrap {
+  position: relative;
+}
+.device {
+  width: 393px;
+  height: 852px;
+  border-radius: 60px;
+  padding: 12px;
+  background: linear-gradient(160deg, #0d0d10, #1d1d22 60%, #0a0a0c);
+  box-shadow:
+    0 60px 120px rgba(0,0,0,0.35),
+    0 20px 40px rgba(0,0,0,0.18),
+    inset 0 0 0 1px rgba(255,255,255,0.06);
+  position: relative;
+}
+.device::after {
+  content: "";
+  position: absolute; inset: 4px;
+  border-radius: 56px;
+  border: 1px solid rgba(255,255,255,0.04);
+  pointer-events: none;
+}
+.screen {
+  width: 100%; height: 100%;
+  border-radius: 48px;
+  overflow: hidden;
+  position: relative;
+  background: var(--p-bg);
+  isolation: isolate;
+  color: var(--p-text);
+}
+.scenic {
+  position: absolute; inset: 0;
+  background: var(--p-backdrop);
+  z-index: 0;
+  transition: background .4s ease;
+}
+.scenic::after {
+  content: "";
+  position: absolute; inset: 0;
+  background:
+    radial-gradient(80% 50% at 20% 90%, rgba(255,255,255,0.25), transparent 60%);
+  mix-blend-mode: overlay;
+  pointer-events: none;
+}
+[data-tone="evening"] .scenic::after,
+[data-tone="pulse"] .scenic::after {
+  background: radial-gradient(80% 50% at 20% 90%, rgba(0,0,0,0.4), transparent 60%);
+  mix-blend-mode: normal;
+}
+
+.island {
+  position: absolute;
+  top: 11px; left: 50%;
+  transform: translateX(-50%);
+  width: 124px; height: 36px;
+  background: #060606;
+  border-radius: 22px;
+  z-index: 50;
+  pointer-events: none;
+}
+
+/* Status bar */
+.status-bar {
+  position: relative;
+  z-index: 5;
+  display: flex; justify-content: space-between; align-items: center;
+  padding: 18px 30px 6px;
+  font-size: 14px;
+  font-weight: 600;
+  color: var(--p-status-text, #1a1a1d);
+  font-variant-numeric: tabular-nums;
+  letter-spacing: -0.01em;
+}
+.status-right { display: flex; gap: 5px; align-items: center; }
+.status-right svg { width: 16px; height: 11px; }
+.status-bar .battery {
+  width: 24px; height: 11px;
+  border: 1px solid currentColor; border-radius: 3px;
+  position: relative;
+}
+.status-bar .battery::after {
+  content: ""; position: absolute; right: -3px; top: 3px;
+  width: 1.5px; height: 5px; background: currentColor;
+  border-radius: 0 1px 1px 0;
+}
+.status-bar .battery-fill {
+  position: absolute; left: 1px; top: 1px; bottom: 1px;
+  width: 70%; background: currentColor; border-radius: 1px;
+}
+
+/* Body region */
+.body {
+  position: relative;
+  z-index: 2;
+  height: calc(100% - 50px);
+  overflow: hidden;
+  display: flex; flex-direction: column;
+}
+.body-scroll {
+  flex: 1;
+  overflow-y: auto;
+  padding-bottom: 116px;
+  scrollbar-width: thin;
+  scroll-behavior: smooth;
+}
+.body-scroll::-webkit-scrollbar { width: 4px; }
+.body-scroll::-webkit-scrollbar-thumb { background: rgba(0,0,0,0.15); border-radius: 4px; }
+
+/* ---------- Top nav (Hybrid + Feed) ---------- */
+/* Modeled on Vossi UI Kit 2.0 → Top Navigation / Home (Standard).
+   CNN logo + scrolling tabs (Live · Top Stories · Shorts) + search. */
+.top-nav {
+  display: flex; align-items: center; gap: 12px;
+  padding: 10px 16px 12px;
+  background: var(--p-bg);
+  border-bottom: 1px solid var(--p-line);
+  box-shadow: 0 4px 10px rgba(0,0,0,0.025);
+  position: sticky; top: 0; z-index: 5;
+}
+[data-theme="dark"] .top-nav {
+  background: var(--p-bg);
+  border-bottom-color: rgba(255,255,255,0.08);
+  box-shadow: 0 6px 14px rgba(0,0,0,0.35);
+}
+.top-nav-logo {
+  height: 22px;
+  display: flex;
+  align-items: center;
+  flex-shrink: 0;
+  /* Drives the inline CNN SVG via currentColor. The Vossi UI Kit flips this
+     token from CNN red in Light Mode to white in Dark Mode. */
+  color: var(--vossi-cnn-logo);
+}
+.top-nav-logo svg {
+  height: 100%;
+  width: auto;
+  display: block;
+}
+.top-nav-tabs {
+  flex: 1;
+  display: flex; align-items: center; gap: 18px;
+  overflow-x: auto;
+  scrollbar-width: none;
+}
+.top-nav-tabs::-webkit-scrollbar { display: none; }
+.top-nav-tab {
+  background: transparent; border: 0;
+  padding: 4px 0;
+  font-family: inherit;
+  font-size: 14px;
+  font-weight: 500;
+  color: var(--p-text-3);
+  letter-spacing: -0.005em;
+  position: relative;
+  cursor: pointer;
+  white-space: nowrap;
+  transition: color .12s ease;
+}
+.top-nav-tab[aria-pressed="true"] {
+  color: var(--p-text);
+  font-weight: 700;
+}
+.top-nav-tab[aria-pressed="true"]::after {
+  content: "";
+  position: absolute; left: 0; right: 0; bottom: -1px;
+  height: 2px;
+  background: var(--p-text);
+  border-radius: 1px;
+}
+.top-nav-search {
+  width: 32px; height: 32px;
+  border-radius: 100px;
+  display: flex; align-items: center; justify-content: center;
+  background: transparent;
+  color: var(--p-text);
+  flex-shrink: 0;
+}
+.top-nav-search svg { width: 17px; height: 17px; }
+
+/* ---------- Glass primitives ---------- */
+.glass {
+  background: var(--glass-fill);
+  backdrop-filter: var(--glass-blur);
+  -webkit-backdrop-filter: var(--glass-blur);
+  border: 1px solid var(--glass-stroke);
+  box-shadow: var(--glass-shadow);
+}
+.glass-strong {
+  background: var(--glass-fill-strong);
+  backdrop-filter: var(--glass-blur);
+  -webkit-backdrop-filter: var(--glass-blur);
+  border: 1px solid var(--glass-stroke);
+  box-shadow: var(--glass-shadow);
+}
+
+/* Glass chip — Vossi "Liquid Glass" pill chip */
+.glass-chip {
+  display: inline-flex; align-items: center; gap: 6px;
+  padding: 8px 14px;
+  font-size: 13px;
+  border-radius: 100px;
+  color: var(--p-text);
+  background: var(--glass-fill);
+  backdrop-filter: var(--glass-blur);
+  -webkit-backdrop-filter: var(--glass-blur);
+  border: 1px solid var(--glass-stroke-2);
+  box-shadow: 0 4px 12px rgba(12,12,12,0.06), inset 0 1px 0 rgba(255,255,255,0.55);
+  white-space: nowrap;
+  font-weight: 500;
+  letter-spacing: 0;
+}
+.glass-chip:hover { background: var(--glass-fill-strong); }
+.glass-chip svg { width: 14px; height: 14px; }
+.glass-chip.is-active {
+  background: var(--vossi-inverse-10);
+  color: var(--p-text);
+  border-color: transparent;
+  font-weight: 700;
+}
+.glass-chip.is-accent {
+  background: var(--p-accent);
+  color: #fff;
+  border-color: transparent;
+  font-weight: 700;
+}
+
+/* ---------- Bottom dock — Vossi iOS Liquid Glass Bottom Nav ----------
+   Maps to Figma "Bottom Navigation / iOS" + ".Liquid Glass Tab / Icon":
+   - Outer pill: white, h=72, radius=100, drop-shadow 0 -2px 8px black/10
+   - Each tab: w≈88.25, h=48, radius=100; selected gets inverse/10 fill
+   - Label: CNN Sans Display 12/16, bold (selected) / regular (default)
+*/
+.dock {
+  position: absolute;
+  left: 0; right: 0; bottom: 0;
+  padding: 8px 18px 24px;
+  z-index: 30;
+  display: flex; align-items: center; justify-content: center; gap: 8px;
+  pointer-events: none;
+}
+.tab-pill {
+  flex: 1;
+  height: 72px;
+  border-radius: 100px;
+  display: flex; align-items: center; justify-content: space-between;
+  padding: 8px;
+  pointer-events: auto;
+  background: var(--glass-fill-strong);
+  backdrop-filter: var(--glass-blur);
+  -webkit-backdrop-filter: var(--glass-blur);
+  border: 1px solid var(--glass-stroke-2);
+  box-shadow:
+    var(--vossi-shadow-top),
+    0 8px 24px rgba(12,12,12,0.08),
+    inset 0 1px 0 rgba(255,255,255,0.7);
+}
+.tab-btn {
+  flex: 1; height: 56px;
+  border-radius: 100px;
+  display: flex; align-items: center; justify-content: center;
+  padding: 0 8px;
+  color: var(--p-text-3);
+  position: relative;
+  font-family: inherit;
+  transition: background-color .12s ease, color .12s ease;
+}
+.tab-btn[aria-pressed="true"] {
+  color: var(--p-text);
+  background: var(--vossi-inverse-10);
+}
+[data-tone="evening"] .tab-btn[aria-pressed="true"],
+[data-tone="pulse"] .tab-btn[aria-pressed="true"] {
+  background: rgba(255,255,255,0.16);
+}
+.tab-btn svg { width: 22px; height: 22px; }
+.tab-search {
+  width: 56px; height: 56px;
+  border-radius: 100px;
+  display: grid; place-items: center;
+  pointer-events: auto;
+  background: var(--p-accent);
+  border: 1px solid transparent;
+  box-shadow:
+    var(--vossi-shadow-top),
+    0 8px 24px rgba(213,0,0,0.30),
+    inset 0 1px 0 rgba(255,255,255,0.25);
+  color: #fff;
+  position: relative;
+  overflow: hidden;
+  transition: transform .12s ease, background-color .12s ease;
+}
+.tab-search:hover { transform: scale(1.04); }
+.tab-search:active { transform: scale(0.98); }
+.tab-search svg { width: 24px; height: 24px; position: relative; z-index: 1; }
+.tab-search::before {
+  content: "";
+  position: absolute; inset: 0;
+  background: linear-gradient(160deg, rgba(255,255,255,0.22), transparent 55%);
+  pointer-events: none;
+}
+
+.home-indicator {
+  position: absolute;
+  left: 50%; bottom: 7px;
+  transform: translateX(-50%);
+  width: 134px; height: 5px;
+  border-radius: 3px;
+  background: rgba(0,0,0,0.35);
+  z-index: 40;
+}
+[data-tone="evening"] .home-indicator,
+[data-tone="pulse"] .home-indicator { background: rgba(255,255,255,0.45); }
+
+/* ---------- Common screen helpers ---------- */
+.pad-x { padding-left: 22px; padding-right: 22px; }
+.h-1 { font-size: 28px; font-weight: 700; letter-spacing: -0.02em; line-height: 1.1; color: var(--p-text); }
+.h-2 { font-size: 22px; font-weight: 700; letter-spacing: -0.015em; color: var(--p-text); }
+.h-3 { font-size: 17px; font-weight: 600; letter-spacing: -0.01em; color: var(--p-text); }
+.muted { color: var(--p-text-2); font-size: 13px; }
+.eyebrow {
+  font-size: 11px; font-weight: 700; letter-spacing: 0.12em;
+  text-transform: uppercase; color: var(--p-accent);
+}
+.divider { height: 1px; background: var(--p-line); margin: 14px 0; }
+
+/* Greeting block */
+.greet {
+  padding: 28px 22px 8px;
+  display: flex; flex-direction: column; gap: 6px;
+}
+.greet-time { font-size: 12px; color: var(--p-text-2); letter-spacing: -0.005em; }
+.greet-line { font-size: 26px; font-weight: 700; letter-spacing: -0.02em; color: var(--p-text); line-height: 1.15; }
+.greet-sub { font-size: 14px; color: var(--p-text-2); }
+
+/* Card */
+.card {
+  border-radius: 22px;
+  padding: 14px;
+  background: var(--p-elevated);
+  backdrop-filter: var(--glass-blur);
+  -webkit-backdrop-filter: var(--glass-blur);
+  border: 1px solid var(--glass-stroke);
+  box-shadow: 0 10px 30px rgba(20,20,30,0.06), inset 0 1px 0 rgba(255,255,255,0.55);
+}
+.card.compact { padding: 12px; border-radius: 18px; }
+.card-title { font-size: 16px; font-weight: 600; letter-spacing: -0.01em; color: var(--p-text); }
+.card-meta { font-size: 11px; color: var(--p-text-3); }
+
+/* Spotlight (Home C) — modeled on Vossi UI Kit 2.0 "Home Feed / Spotlight Card"
+   (Figma node 19762:26765, Compact). Full-bleed 2:3 thumbnail with title + description
+   overlaid at the bottom under a transparent-to-65% black gradient mask. */
+.spotlight {
+  position: relative;
+  margin: 0 0 16px;
+  overflow: hidden;
+  aspect-ratio: 393 / 590;
+}
+.spotlight-art {
+  position: absolute; inset: 0;
+  background:
+    radial-gradient(60% 50% at 70% 30%, #ff5a5a 0%, transparent 60%),
+    radial-gradient(60% 60% at 20% 70%, #2a1f3d 0%, transparent 60%),
+    linear-gradient(160deg, #1a0a0a 0%, var(--vossi-accent) 80%);
+}
+.spotlight-art::after {
+  content: ""; position: absolute; inset: 0;
+  background: linear-gradient(180deg,
+    rgba(0,0,0,0) 0%,
+    rgba(0,0,0,0.40) 65%,
+    rgba(0,0,0,0.65) 100%);
+}
+.spotlight-body {
+  position: absolute; left: 0; right: 0; bottom: 0;
+  display: flex; flex-direction: column; gap: 12px;
+  padding: 48px 24px 20px 16px;
+  color: #fff;
+}
+.spotlight-eyebrow {
+  align-self: flex-start;
+  display: inline-flex; align-items: center;
+  height: 26px;
+  padding: 0 8px;
+  background: linear-gradient(90deg, #ff3f3f 0%, #a4001e 100%);
+  color: #fff;
+  font-size: 12px; font-weight: 700; letter-spacing: 0.5px;
+  border-radius: 4px;
+  text-transform: uppercase;
+}
+.spotlight-title {
+  font-size: 24px; font-weight: 700; letter-spacing: -0.01em; line-height: 30px;
+  max-width: 88%;
+  text-shadow: 0 1px 8px rgba(0,0,0,0.25);
+}
+.spotlight-meta {
+  font-size: 14px; font-weight: 400; line-height: 20px;
+  max-width: 82%;
+  text-shadow: 0 1px 4px rgba(0,0,0,0.25);
+  opacity: 0.92;
+}
+.spotlight-actions { display: flex; gap: 6px; margin-top: 4px; }
+
+/* Stories carousel (3-up) */
+.section-head {
+  display: flex; align-items: center; justify-content: space-between;
+  padding: 8px 22px 10px;
+}
+.section-title { font-size: 15px; font-weight: 700; letter-spacing: -0.01em; }
+.section-link { font-size: 12px; color: var(--p-accent); font-weight: 600; }
+.story-carousel {
+  display: flex; gap: 12px;
+  padding: 0 22px 4px 16px;
+  overflow-x: auto;
+  scroll-snap-type: x mandatory;
+  scrollbar-width: none;
+}
+.story-carousel::-webkit-scrollbar { display: none; }
+.story {
+  scroll-snap-align: start;
+  flex: 0 0 152px;
+  display: flex; flex-direction: column; gap: 6px;
+}
+.story-art {
+  width: 152px; height: 200px;
+  border-radius: 14px; overflow: hidden;
+  position: relative;
+  border: 1px solid var(--glass-stroke);
+}
+.story-art .badge {
+  position: absolute; left: 8px; bottom: 8px;
+  background: rgba(0,0,0,0.55);
+  color: #fff; padding: 2px 6px; border-radius: 4px;
+  font-size: 10px; font-weight: 600; backdrop-filter: blur(8px);
+  display: flex; align-items: center; gap: 4px;
+}
+.story-art .badge svg { width: 10px; height: 10px; }
+.story-title { font-size: 12px; font-weight: 600; line-height: 1.25; color: var(--p-text); }
+.story-meta { font-size: 10px; color: var(--p-text-3); }
+
+/* Topics row */
+.topics-row {
+  display: flex; gap: 8px; padding: 8px 22px 0; flex-wrap: wrap;
+}
+.topic-chip {
+  display: inline-flex; align-items: center; gap: 6px;
+  padding: 8px 14px;
+  background: var(--vossi-bg-primary);
+  border: 1px solid var(--vossi-line);
+  border-radius: 100px;
+  font-size: 12px; color: var(--p-text);
+  font-weight: 500;
+  box-shadow: 0 1px 2px rgba(12,12,12,0.04);
+}
+[data-tone="evening"] .topic-chip {
+  background: rgba(255,255,255,0.10);
+  border-color: rgba(255,255,255,0.14);
+}
+.topic-chip .dot { width: 6px; height: 6px; border-radius: 999px; background: var(--p-accent); }
+
+/* Conversational input */
+.input-pill {
+  display: flex; gap: 8px; align-items: center;
+  padding: 6px 6px 6px 16px;
+  border-radius: 999px;
+  height: 68px;
+  background: var(--glass-fill-strong);
+  backdrop-filter: var(--glass-blur);
+  -webkit-backdrop-filter: var(--glass-blur);
+  border: 1px solid var(--glass-stroke);
+  box-shadow: 0 14px 30px rgba(20,20,30,0.10), inset 0 1px 0 rgba(255,255,255,0.55);
+}
+.input-pill input {
+  flex: 1;
+  border: none; outline: none; background: transparent;
+  font: inherit; color: var(--p-text);
+  font-size: 15px;
+}
+.input-pill input::placeholder { color: var(--p-text-3); }
+.input-pill .mic-btn,
+.input-pill .send-btn {
+  width: 56px; height: 56px;
+  border-radius: 999px;
+  display: grid; place-items: center;
+  flex-shrink: 0;
+  background: rgba(255,255,255,0.5);
+  color: var(--p-text);
+}
+.input-pill .mic-btn svg,
+.input-pill .send-btn svg { width: 24px; height: 24px; }
+.input-pill .send-btn { background: var(--p-accent); color: #fff; }
+[data-tone="evening"] .input-pill .mic-btn,
+[data-tone="pulse"] .input-pill .mic-btn { background: rgba(255,255,255,0.10); color: var(--p-text); }
+
+/* Pure conversational layout */
+.home-A-wrap {
+  position: relative;
+  height: 100%;
+  display: flex; flex-direction: column;
+}
+.home-A-greet {
+  margin-top: 90px;
+  padding: 0 28px;
+  flex: 1;
+}
+.home-A-greet h1 {
+  font-size: 32px; font-weight: 700; letter-spacing: -0.02em;
+  line-height: 1.15; color: var(--p-text); margin: 0 0 8px;
+}
+.home-A-greet p {
+  font-size: 16px; color: var(--p-text-2); margin: 0;
+}
+.home-A-suggest {
+  padding: 0 22px 12px;
+  display: flex; gap: 8px; flex-wrap: wrap;
+  justify-content: center;
+}
+.home-A-input {
+  padding: 0 18px 110px;
+}
+
+/* Audio player */
+.audio-art {
+  margin: 8px 18px 16px;
+  border-radius: 28px;
+  height: 320px;
+  position: relative;
+  overflow: hidden;
+  border: 1px solid var(--glass-stroke);
+}
+.audio-art-bg {
+  position: absolute; inset: 0;
+  background:
+    radial-gradient(60% 60% at 30% 30%, #ff5a5a 0%, transparent 60%),
+    radial-gradient(60% 60% at 70% 70%, var(--vossi-accent) 0%, transparent 60%),
+    linear-gradient(160deg, #1a0a0a, #0c0c0c);
+}
+.audio-art-rings {
+  position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%);
+  width: 220px; height: 220px;
+  border-radius: 999px;
+  border: 1.5px solid rgba(255,255,255,0.5);
+  box-shadow:
+    inset 0 0 0 14px rgba(255,255,255,0.06),
+    inset 0 0 0 28px rgba(255,255,255,0.10),
+    0 20px 50px rgba(0,0,0,0.3);
+}
+.audio-art-rings::before, .audio-art-rings::after {
+  content: ""; position: absolute; inset: 30%;
+  border-radius: 999px;
+  background: rgba(255,255,255,0.18);
+  backdrop-filter: blur(18px);
+}
+.audio-art-rings::after {
+  inset: 38%;
+  background: #fff;
+  display: block;
+}
+.audio-meta {
+  padding: 0 22px;
+  display: flex; flex-direction: column; gap: 4px;
+}
+.audio-title { font-size: 22px; font-weight: 700; letter-spacing: -0.015em; color: var(--p-text); }
+.audio-sub { font-size: 13px; color: var(--p-text-2); }
+.scrubber-wrap { padding: 16px 22px 4px; }
+.scrubber {
+  height: 4px; background: var(--p-line); border-radius: 4px; position: relative;
+}
+.scrubber-fill { position: absolute; inset: 0 60% 0 0; background: var(--p-text); border-radius: 4px; }
+.scrubber-knob { position: absolute; top: 50%; left: 40%; transform: translate(-50%, -50%); width: 14px; height: 14px; border-radius: 999px; background: var(--p-text); }
+.scrubber-times {
+  display: flex; justify-content: space-between;
+  font-size: 11px; color: var(--p-text-3); margin-top: 6px;
+  font-variant-numeric: tabular-nums;
+}
+.player-controls {
+  display: flex; justify-content: center; align-items: center; gap: 18px;
+  padding: 6px 22px 14px;
+}
+.play-btn {
+  width: 64px; height: 64px; border-radius: 999px;
+  display: grid; place-items: center;
+  background: var(--p-text); color: var(--p-bg);
+}
+.play-btn svg { width: 26px; height: 26px; }
+.player-icon {
+  width: 44px; height: 44px; border-radius: 999px;
+  display: grid; place-items: center;
+  color: var(--p-text-2);
+}
+
+.chip-row {
+  display: flex; gap: 8px; padding: 4px 22px 8px;
+  overflow-x: auto; scrollbar-width: none;
+}
+.chip-row::-webkit-scrollbar { display: none; }
+
+.chapters {
+  margin: 8px 22px 0;
+  border-radius: 22px;
+  background: var(--p-elevated);
+  backdrop-filter: var(--glass-blur);
+  border: 1px solid var(--glass-stroke);
+  overflow: hidden;
+}
+.chapter {
+  display: grid; grid-template-columns: 28px 1fr auto;
+  gap: 12px; align-items: center;
+  padding: 10px 14px;
+  border-top: 1px solid var(--p-line);
+  font-size: 13px;
+  color: var(--p-text);
+}
+.chapter:first-child { border-top: none; }
+.chapter.is-active { font-weight: 600; color: var(--p-accent); }
+.chapter-num { font-variant-numeric: tabular-nums; color: var(--p-text-3); font-size: 12px; }
+.chapter-time { color: var(--p-text-3); font-size: 11px; font-variant-numeric: tabular-nums; }
+
+/* Summary cards (Morning) */
+.sum-stack { padding: 8px 22px 4px; display: flex; flex-direction: column; gap: 12px; }
+.sum-card {
+  padding: 16px;
+  border-radius: 20px;
+  background: var(--p-elevated);
+  backdrop-filter: var(--glass-blur);
+  border: 1px solid var(--glass-stroke);
+  display: flex; gap: 14px;
+}
+.sum-thumb {
+  flex-shrink: 0;
+  width: 64px; height: 64px;
+  border-radius: 14px;
+  position: relative; overflow: hidden;
+  border: 1px solid var(--p-line);
+}
+.sum-body { display: flex; flex-direction: column; gap: 4px; flex: 1; min-width: 0; }
+.sum-title { font-size: 14px; font-weight: 600; line-height: 1.3; color: var(--p-text); }
+.sum-meta { font-size: 11px; color: var(--p-text-3); }
+.sum-actions { display: flex; gap: 6px; margin-top: 6px; }
+.btn-text {
+  font-size: 12px; font-weight: 600;
+  padding: 6px 12px;
+  border-radius: 999px;
+  border: 1px solid var(--p-line);
+  background: var(--p-elevated);
+  color: var(--p-text);
+}
+.btn-text.primary { background: var(--p-text); color: var(--p-bg); border-color: transparent; }
+
+/* Topic list (later in the day) */
+.topic-list { padding: 8px 22px 4px; display: flex; flex-direction: column; gap: 10px; }
+.topic-row {
+  display: grid; grid-template-columns: 44px 1fr auto;
+  gap: 12px; align-items: center;
+  padding: 12px;
+  background: var(--p-elevated);
+  border-radius: 16px;
+  border: 1px solid var(--glass-stroke);
+}
+.topic-art { width: 44px; height: 44px; border-radius: 12px; }
+.topic-name { font-size: 14px; font-weight: 600; color: var(--p-text); }
+.topic-when { font-size: 11px; color: var(--p-text-3); }
+
+.hero-state {
+  text-align: center;
+  padding: 60px 28px 0;
+}
+.hero-state .check {
+  width: 84px; height: 84px; border-radius: 999px;
+  background: var(--p-accent-soft);
+  color: var(--p-accent);
+  display: grid; place-items: center;
+  margin: 0 auto 20px;
+}
+.hero-state .check svg { width: 36px; height: 36px; }
+.hero-state h1 { font-size: 28px; margin: 0 0 8px; font-weight: 700; letter-spacing: -0.02em; color: var(--p-text); }
+.hero-state p { color: var(--p-text-2); font-size: 14px; margin: 0 0 24px; }
+.hero-state .cta { display: inline-flex; }
+
+/* Midday: topic explorer */
+.thread-list { padding: 4px 22px 6px; display: flex; flex-direction: column; gap: 12px; }
+.thread {
+  padding: 14px;
+  background: var(--p-elevated);
+  border-radius: 18px;
+  border: 1px solid var(--glass-stroke);
+  display: flex; flex-direction: column; gap: 8px;
+}
+.thread-head { display: flex; justify-content: space-between; align-items: center; }
+.thread-title { font-size: 15px; font-weight: 600; color: var(--p-text); letter-spacing: -0.01em; }
+.thread-eye { font-size: 10px; font-weight: 700; letter-spacing: 0.1em; text-transform: uppercase; color: var(--p-accent); }
+.thread-desc { font-size: 12px; color: var(--p-text-2); line-height: 1.4; }
+.thread-actions { display: flex; gap: 6px; align-items: center; flex-wrap: wrap; }
+.icon-chip {
+  display: inline-flex; align-items: center; gap: 5px;
+  padding: 6px 10px;
+  border-radius: 999px;
+  border: 1px solid var(--p-line);
+  background: rgba(255,255,255,0.4);
+  font-size: 11px; color: var(--p-text-2); font-weight: 500;
+}
+.icon-chip svg { width: 12px; height: 12px; }
+
+/* Multimedia infographic */
+.info-hero {
+  margin: 8px 22px 16px;
+  padding: 18px;
+  border-radius: 22px;
+  background: linear-gradient(140deg, var(--p-accent), #7a0000);
+  color: #fff;
+  display: flex; flex-direction: column; gap: 6px;
+}
+.info-hero .label { font-size: 11px; font-weight: 700; letter-spacing: 0.12em; text-transform: uppercase; opacity: 0.9; }
+.info-hero .stat { font-size: 44px; font-weight: 700; letter-spacing: -0.02em; line-height: 1; margin-top: 6px; font-variant-numeric: tabular-nums; }
+.info-hero .stat-sub { font-size: 13px; opacity: 0.9; }
+.info-grid {
+  margin: 0 22px 12px;
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 10px;
+}
+.info-tile {
+  border-radius: 18px;
+  background: var(--p-elevated);
+  border: 1px solid var(--glass-stroke);
+  padding: 14px;
+  display: flex; flex-direction: column; gap: 6px;
+  min-height: 120px;
+}
+.info-tile-h { font-size: 11px; color: var(--p-text-3); font-weight: 600; letter-spacing: 0.05em; text-transform: uppercase; }
+.info-chart svg { width: 100%; height: 60px; }
+.info-map svg { width: 100%; height: 80px; }
+
+.info-facts { margin: 0 22px 12px; display: flex; flex-direction: column; gap: 8px; }
+.fact-row {
+  display: flex; gap: 10px;
+  padding: 10px 12px;
+  background: var(--p-elevated);
+  border-radius: 14px;
+  border: 1px solid var(--glass-stroke);
+  font-size: 13px; color: var(--p-text);
+}
+.fact-row .num {
+  font-variant-numeric: tabular-nums; font-weight: 700;
+  color: var(--p-accent); flex-shrink: 0;
+}
+
+.cited {
+  margin: 12px 22px 0;
+  padding: 10px 12px;
+  border-radius: 12px;
+  background: rgba(0,0,0,0.04);
+  font-size: 11px; color: var(--p-text-2);
+  display: flex; align-items: center; gap: 8px;
+}
+[data-tone="evening"] .cited { background: rgba(255,255,255,0.06); }
+
+/* Article reader */
+.article-hero {
+  height: 240px;
+  margin: 8px 18px 18px;
+  border-radius: 22px;
+  position: relative;
+  overflow: hidden;
+  border: 1px solid var(--glass-stroke);
+}
+.article-eyebrow {
+  position: absolute; left: 16px; top: 16px;
+  background: var(--p-accent);
+  color: #fff;
+  font-size: 10px; font-weight: 700; letter-spacing: 0.1em;
+  padding: 4px 8px; border-radius: 4px;
+}
+.article-meta {
+  padding: 0 22px 8px;
+  font-size: 11px; color: var(--p-text-3);
+  display: flex; gap: 8px;
+}
+.article-title {
+  padding: 0 22px 14px;
+  font-size: 26px; font-weight: 700; letter-spacing: -0.02em;
+  line-height: 1.15;
+  color: var(--p-text);
+}
+.article-body {
+  padding: 0 22px 14px;
+  font-size: 15px; line-height: 1.55;
+  color: var(--p-text);
+}
+.article-body p { margin: 0 0 12px; }
+.article-quote {
+  margin: 0 22px 14px;
+  padding: 14px 16px;
+  border-left: 3px solid var(--p-accent);
+  background: rgba(0,0,0,0.04);
+  border-radius: 6px;
+  font-style: italic;
+  font-size: 16px;
+  color: var(--p-text);
+}
+[data-tone="evening"] .article-quote { background: rgba(255,255,255,0.06); }
+
+/* Save sheet */
+.save-sheet {
+  position: absolute;
+  left: 0; right: 0; bottom: 96px;
+  padding: 0 18px;
+  z-index: 30;
+}
+.save-card {
+  border-radius: 28px;
+  padding: 12px;
+  background: var(--glass-fill-strong);
+  backdrop-filter: var(--glass-blur);
+  -webkit-backdrop-filter: var(--glass-blur);
+  border: 1px solid var(--glass-stroke);
+  box-shadow: 0 30px 60px rgba(20,20,30,0.18), inset 0 1px 0 rgba(255,255,255,0.55);
+}
+.save-grab {
+  width: 36px; height: 4px; border-radius: 4px;
+  background: rgba(0,0,0,0.18);
+  margin: 4px auto 14px;
+}
+[data-tone="evening"] .save-grab { background: rgba(255,255,255,0.25); }
+.save-list { display: flex; flex-direction: column; gap: 4px; padding: 0 6px 6px; }
+.save-row {
+  display: grid; grid-template-columns: 36px 1fr auto;
+  gap: 10px; align-items: center;
+  padding: 12px 8px;
+  border-radius: 14px;
+  font-size: 14px;
+  color: var(--p-text);
+}
+.save-row:hover { background: rgba(0,0,0,0.04); }
+.save-row .ic {
+  width: 36px; height: 36px; border-radius: 10px;
+  display: grid; place-items: center;
+  background: rgba(0,0,0,0.05); color: var(--p-text);
+}
+[data-tone="evening"] .save-row .ic { background: rgba(255,255,255,0.06); }
+.save-row .ic svg { width: 18px; height: 18px; }
+.save-row .meta { font-size: 11px; color: var(--p-text-3); }
+
+/* Evening: lean-back grid */
+.lean-grid {
+  display: grid; grid-template-columns: 1fr 1fr; gap: 12px;
+  padding: 8px 22px 4px;
+}
+.lean-card {
+  border-radius: 18px;
+  overflow: hidden;
+  height: 200px;
+  position: relative;
+  border: 1px solid var(--glass-stroke);
+}
+.lean-card .body {
+  position: absolute; left: 12px; right: 12px; bottom: 12px;
+  z-index: 2;
+  color: #fff;
+}
+.lean-card .body .label {
+  font-size: 10px; font-weight: 700; letter-spacing: 0.1em;
+  text-transform: uppercase;
+  background: rgba(255,255,255,0.18);
+  backdrop-filter: blur(10px);
+  padding: 3px 6px; border-radius: 4px;
+  display: inline-block; margin-bottom: 6px;
+}
+.lean-card .body .title {
+  font-size: 15px; font-weight: 700; line-height: 1.2;
+  text-shadow: 0 1px 12px rgba(0,0,0,0.5);
+}
+.lean-card .body .meta { font-size: 11px; opacity: 0.9; margin-top: 2px; }
+.lean-card::after {
+  content: ""; position: absolute; inset: 0;
+  background: linear-gradient(180deg, transparent 40%, rgba(0,0,0,0.65) 100%);
+  z-index: 1;
+}
+
+/* Doc detail */
+.doc-hero {
+  margin: 8px 18px 16px;
+  border-radius: 26px;
+  height: 320px;
+  position: relative;
+  overflow: hidden;
+  border: 1px solid var(--glass-stroke);
+}
+.doc-hero::after {
+  content: ""; position: absolute; inset: 0;
+  background: linear-gradient(180deg, transparent 30%, rgba(0,0,0,0.65) 100%);
+}
+.doc-hero-body {
+  position: absolute; left: 16px; right: 16px; bottom: 16px; color: #fff;
+}
+.doc-meta {
+  display: flex; gap: 6px; font-size: 11px; opacity: 0.85;
+  margin-bottom: 6px;
+}
+.doc-title { font-size: 24px; font-weight: 700; letter-spacing: -0.015em; line-height: 1.15; }
+
+.cast-row {
+  padding: 8px 22px;
+  display: flex; gap: 8px; flex-wrap: wrap;
+}
+
+/* Vertical short / live channel */
+.vshort {
+  position: absolute;
+  inset: 0;
+  background:
+    radial-gradient(60% 60% at 60% 30%, #5b8df0 0%, transparent 60%),
+    radial-gradient(60% 60% at 30% 70%, #6f5fa6 0%, transparent 60%),
+    linear-gradient(160deg, #0e0c1a, #2a1f3d);
+}
+.vshort::after {
+  content: "LIVE";
+  position: absolute; top: 80px; left: 22px;
+  background: var(--p-accent);
+  color: #fff;
+  padding: 4px 8px;
+  font-size: 11px; font-weight: 700; letter-spacing: 0.1em;
+  border-radius: 4px;
+}
+.vshort-overlay {
+  position: absolute;
+  left: 0; right: 0; bottom: 110px;
+  padding: 0 18px;
+  color: #fff;
+  display: flex; flex-direction: column; gap: 12px;
+  z-index: 5;
+}
+.vshort-overlay .net { display: flex; align-items: center; gap: 8px; font-size: 12px; opacity: 0.9; }
+.vshort-overlay .net .dot { width: 8px; height: 8px; border-radius: 999px; background: #ff5f56; box-shadow: 0 0 12px #ff5f56; }
+.vshort-headline {
+  font-size: 22px; font-weight: 700; letter-spacing: -0.015em;
+  line-height: 1.2;
+  text-shadow: 0 1px 12px rgba(0,0,0,0.4);
+}
+.vshort-actions { display: flex; gap: 8px; flex-wrap: wrap; }
+.vshort-rail {
+  position: absolute; right: 14px; bottom: 230px;
+  display: flex; flex-direction: column; gap: 14px;
+  z-index: 5;
+}
+.vshort-rail-btn {
+  width: 44px; height: 44px;
+  border-radius: 999px;
+  display: grid; place-items: center;
+  background: rgba(0,0,0,0.45);
+  backdrop-filter: blur(14px);
+  color: #fff;
+  border: 1px solid rgba(255,255,255,0.16);
+}
+.vshort-rail-btn svg { width: 20px; height: 20px; }
+.vshort-rail-btn .count { position: absolute; bottom: -16px; font-size: 10px; }
+
+.vshort-scrubber {
+  position: absolute; left: 18px; right: 18px; bottom: 100px;
+  height: 3px; background: rgba(255,255,255,0.18); border-radius: 3px;
+  z-index: 5;
+}
+.vshort-scrubber-fill { position: absolute; left: 0; top: 0; bottom: 0; width: 35%; background: #fff; border-radius: 3px; }
+
+/* Onboarding */
+.onb-pad { padding: 30px 28px 14px; }
+.onb-step-dots { display: flex; gap: 6px; justify-content: center; padding: 14px 0 0; }
+.onb-step-dots .d { width: 6px; height: 6px; border-radius: 999px; background: var(--p-line); }
+.onb-step-dots .d.is-on { background: var(--p-text); }
+.onb-h { font-size: 28px; font-weight: 700; letter-spacing: -0.02em; line-height: 1.15; margin: 0 0 10px; color: var(--p-text); }
+.onb-p { font-size: 16px; color: var(--p-text-2); margin: 0; }
+.onb-list { padding: 18px 22px; display: flex; flex-direction: column; gap: 14px; }
+.onb-group h4 { margin: 0 0 8px; font-size: 12px; font-weight: 600; color: var(--p-text-3); letter-spacing: 0.04em; text-transform: uppercase; }
+.onb-chips { display: flex; flex-wrap: wrap; gap: 6px; }
+.onb-chip {
+  padding: 8px 12px;
+  border-radius: 999px;
+  background: var(--p-elevated);
+  border: 1px solid var(--p-line);
+  font-size: 12px; color: var(--p-text);
+  font-weight: 500;
+  cursor: pointer;
+}
+.onb-chip.is-on { background: var(--p-text); color: var(--p-bg); border-color: transparent; }
+
+.onb-format-row {
+  padding: 12px;
+  border-radius: 16px;
+  background: var(--p-elevated);
+  border: 1px solid var(--glass-stroke);
+  display: flex; flex-direction: column; gap: 8px;
+}
+.onb-format-row .row-h {
+  display: flex; justify-content: space-between; align-items: center;
+  font-size: 13px; font-weight: 600; color: var(--p-text);
+}
+.onb-format-row .row-h .when { font-size: 11px; color: var(--p-text-3); font-weight: 500; }
+
+.cta-bar {
+  position: absolute; left: 0; right: 0; bottom: 0;
+  padding: 14px 22px 30px;
+  display: flex; gap: 8px; align-items: center;
+  z-index: 30;
+  background: linear-gradient(180deg, transparent, var(--p-bg) 60%);
+}
+.cta-primary {
+  flex: 1;
+  height: 52px;
+  padding: 0 16px;
+  border-radius: 999px;
+  background: var(--p-text);
+  color: var(--p-bg);
+  font-size: 15px; font-weight: 600;
+  display: grid; place-items: center;
+}
+.cta-secondary {
+  height: 52px;
+  padding: 0 18px;
+  border-radius: 999px;
+  background: var(--p-elevated);
+  border: 1px solid var(--p-line);
+  color: var(--p-text);
+  font-size: 15px; font-weight: 600;
+  display: grid; place-items: center;
+}
+
+/* For-you carousel (Home B) */
+.for-you-row {
+  display: flex; gap: 12px;
+  padding: 8px 22px 4px 16px;
+  overflow-x: auto;
+  scroll-snap-type: x mandatory;
+  scrollbar-width: none;
+}
+.for-you-row::-webkit-scrollbar { display: none; }
+.for-you {
+  scroll-snap-align: start;
+  flex: 0 0 220px;
+  border-radius: 18px;
+  overflow: hidden;
+  border: 1px solid var(--glass-stroke);
+  background: var(--p-elevated);
+}
+.for-you-art {
+  height: 110px;
+  position: relative;
+  background-size: cover;
+  background-position: center;
+}
+.for-you-body { padding: 12px; }
+.for-you-eye { font-size: 10px; font-weight: 700; letter-spacing: 0.1em; text-transform: uppercase; color: var(--p-accent); }
+.for-you-title { font-size: 13px; font-weight: 600; color: var(--p-text); line-height: 1.3; margin-top: 4px; }
+.for-you-meta { font-size: 10px; color: var(--p-text-3); margin-top: 4px; }
+
+/* Concierge overlay */
+.concierge {
+  position: absolute;
+  left: 0; right: 0; bottom: 0;
+  height: 76%;
+  border-radius: 32px 32px 0 0;
+  background: var(--glass-fill-strong);
+  backdrop-filter: blur(40px) saturate(180%);
+  -webkit-backdrop-filter: blur(40px) saturate(180%);
+  border: 1px solid var(--glass-stroke);
+  border-bottom: none;
+  box-shadow: 0 -30px 60px rgba(20,20,30,0.18);
+  z-index: 40;
+  transform: translateY(110%);
+  transition: transform .35s cubic-bezier(0.32, 0.72, 0, 1);
+  display: flex; flex-direction: column;
+  overflow: hidden;
+}
+.concierge.is-open { transform: translateY(0); }
+.concierge-grab {
+  width: 40px; height: 4px; border-radius: 4px;
+  background: rgba(0,0,0,0.2);
+  margin: 8px auto 0;
+}
+[data-tone="evening"] .concierge-grab { background: rgba(255,255,255,0.25); }
+.concierge-head {
+  padding: 16px 22px 10px;
+  display: flex; justify-content: space-between; align-items: flex-start; gap: 10px;
+}
+.concierge-greet h3 {
+  margin: 0 0 4px; font-size: 22px; font-weight: 700; letter-spacing: -0.015em; color: var(--p-text);
+}
+.concierge-greet p { margin: 0; font-size: 13px; color: var(--p-text-2); }
+.concierge-close {
+  width: 32px; height: 32px; border-radius: 999px;
+  background: rgba(0,0,0,0.06); color: var(--p-text);
+  display: grid; place-items: center;
+  flex-shrink: 0;
+}
+[data-tone="evening"] .concierge-close { background: rgba(255,255,255,0.10); }
+.concierge-body {
+  flex: 1;
+  overflow-y: auto;
+  padding: 8px 22px 20px;
+  display: flex; flex-direction: column; gap: 14px;
+}
+.concierge-body::-webkit-scrollbar { display: none; }
+.bubble {
+  max-width: 80%;
+  padding: 10px 14px;
+  border-radius: 18px;
+  font-size: 14px;
+  line-height: 1.4;
+}
+.bubble-bot {
+  background: rgba(0,0,0,0.04);
+  color: var(--p-text);
+  align-self: flex-start;
+  border-bottom-left-radius: 6px;
+}
+[data-tone="evening"] .bubble-bot { background: rgba(255,255,255,0.06); }
+.bubble-user {
+  background: var(--p-text);
+  color: var(--p-bg);
+  align-self: flex-end;
+  border-bottom-right-radius: 6px;
+}
+.suggest-row {
+  display: flex; flex-wrap: wrap; gap: 6px;
+}
+.concierge-input {
+  padding: 10px 18px 22px;
+  border-top: 1px solid var(--p-line);
+}
+
+.scrim {
+  position: absolute; inset: 0;
+  background: rgba(0,0,0,0.18);
+  z-index: 35;
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity .25s ease;
+}
+.scrim.is-on { opacity: 1; pointer-events: auto; }
+
+/* Various art swatches */
+.art-news    { background: linear-gradient(145deg, #d50000, #2a0606); }
+.art-tech    { background: linear-gradient(145deg, #1e3a8a, #5b8df0); }
+.art-climate { background: linear-gradient(145deg, #14532d, #84cc16); }
+.art-econ    { background: linear-gradient(145deg, #92400e, #f59e0b); }
+.art-health  { background: linear-gradient(145deg, #831843, #f472b6); }
+.art-sports  { background: linear-gradient(145deg, #155e75, #22d3ee); }
+.art-culture { background: linear-gradient(145deg, #581c87, #c084fc); }
+
+/* ============================================================ v2 additions
+   Search · Saved · Settings — Vossi-styled patterns.
+   All composed from existing --vossi-* tokens; no new colors introduced. */
+
+/* --- Generic Vossi-style screen header (large title) --- */
+.screen-head {
+  padding: 18px 22px 6px;
+  display: flex; align-items: center; justify-content: space-between; gap: 10px;
+}
+.screen-head h1 {
+  margin: 0;
+  font-size: 30px; font-weight: 800; letter-spacing: -0.02em;
+  color: var(--p-text); line-height: 1.1;
+}
+.screen-head .head-action {
+  width: 36px; height: 36px; border-radius: 100px;
+  display: grid; place-items: center;
+  background: var(--vossi-inverse-5);
+  color: var(--p-text);
+}
+.screen-head .head-action svg { width: 18px; height: 18px; }
+[data-tone="evening"] .screen-head .head-action,
+[data-tone="pulse"] .screen-head .head-action { background: rgba(255,255,255,0.10); }
+
+/* --- Search flow --- */
+.search-field {
+  margin: 10px 22px 14px;
+  display: flex; align-items: center; gap: 8px;
+  height: 44px;
+  padding: 0 12px;
+  background: var(--vossi-inverse-5);
+  border-radius: 12px;
+  color: var(--p-text);
+}
+[data-tone="evening"] .search-field,
+[data-tone="pulse"]  .search-field { background: rgba(255,255,255,0.08); }
+.search-field .lead { color: var(--p-text-3); display: grid; place-items: center; }
+.search-field .lead svg { width: 18px; height: 18px; }
+.search-field input {
+  flex: 1;
+  border: 0; outline: 0; background: transparent;
+  font: inherit; color: var(--p-text);
+  font-size: 15px; font-weight: 500;
+}
+.search-field input::placeholder { color: var(--p-text-3); }
+.search-field .clear {
+  width: 22px; height: 22px; border-radius: 999px;
+  display: grid; place-items: center;
+  background: var(--vossi-inverse-10);
+  color: var(--p-text);
+}
+.search-field .clear svg { width: 12px; height: 12px; }
+
+.search-section-h {
+  display: flex; align-items: center; justify-content: space-between;
+  padding: 12px 22px 6px;
+}
+.search-section-h .label {
+  font-size: 11px; font-weight: 700; letter-spacing: 0.08em;
+  text-transform: uppercase; color: var(--p-text-3);
+}
+.search-section-h .clear-all {
+  font-size: 12px; font-weight: 600; color: var(--p-accent);
+}
+
+.search-recent {
+  display: flex; flex-wrap: wrap; gap: 6px;
+  padding: 0 22px;
+}
+.search-recent .chip {
+  display: inline-flex; align-items: center; gap: 6px;
+  padding: 7px 12px;
+  border-radius: 100px;
+  background: var(--p-elevated);
+  border: 1px solid var(--p-line);
+  font-size: 12px; font-weight: 500;
+  color: var(--p-text);
+}
+.search-recent .chip svg { width: 12px; height: 12px; color: var(--p-text-3); }
+
+.search-trending { padding: 4px 0 8px; }
+.trend-row {
+  display: grid; grid-template-columns: 20px 1fr auto;
+  gap: 14px; align-items: center;
+  padding: 12px 22px;
+  border-top: 1px solid var(--p-line);
+  font-size: 14px; color: var(--p-text);
+}
+.trend-row:first-child { border-top: none; }
+.trend-row .rank {
+  font-size: 14px; font-weight: 700;
+  color: var(--p-text-3);
+  font-variant-numeric: tabular-nums;
+}
+.trend-row .body { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.trend-row .body .title { font-weight: 600; color: var(--p-text); letter-spacing: -0.005em; }
+.trend-row .body .sub { font-size: 11px; color: var(--p-text-3); }
+.trend-row .arrow { color: var(--p-text-3); display: grid; place-items: center; }
+.trend-row .arrow svg { width: 16px; height: 16px; }
+
+.search-results { padding: 4px 22px 6px; display: flex; flex-direction: column; gap: 12px; }
+.search-result {
+  display: grid; grid-template-columns: 80px 1fr;
+  gap: 12px; align-items: stretch;
+}
+.search-result .thumb {
+  width: 80px; height: 80px; border-radius: 12px;
+  background-size: cover; background-position: center;
+  border: 1px solid var(--p-line);
+}
+.search-result .body { display: flex; flex-direction: column; gap: 4px; min-width: 0; }
+.search-result .body .eye {
+  font-size: 10px; font-weight: 700; letter-spacing: 0.1em;
+  text-transform: uppercase; color: var(--p-accent);
+}
+.search-result .body .title {
+  font-size: 14px; font-weight: 600; line-height: 1.3; color: var(--p-text);
+}
+.search-result .body .meta { font-size: 11px; color: var(--p-text-3); margin-top: auto; }
+
+/* --- Saved flow --- */
+.saved-tabs {
+  display: flex; gap: 18px;
+  padding: 0 22px 8px;
+  border-bottom: 1px solid var(--p-line);
+}
+.saved-tab {
+  background: transparent; border: 0;
+  padding: 8px 0;
+  font-family: inherit;
+  font-size: 14px; font-weight: 500;
+  color: var(--p-text-3);
+  letter-spacing: -0.005em;
+  position: relative;
+  cursor: pointer;
+}
+.saved-tab[aria-pressed="true"] { color: var(--p-text); font-weight: 700; }
+.saved-tab[aria-pressed="true"]::after {
+  content: ""; position: absolute; left: 0; right: 0; bottom: -9px;
+  height: 2px; background: var(--p-text); border-radius: 1px;
+}
+
+.saved-list { padding: 14px 22px 6px; display: flex; flex-direction: column; gap: 12px; }
+.saved-card {
+  display: grid; grid-template-columns: 96px 1fr auto;
+  gap: 12px; align-items: stretch;
+  padding: 10px;
+  border-radius: 16px;
+  background: var(--p-elevated);
+  backdrop-filter: var(--glass-blur);
+  border: 1px solid var(--glass-stroke);
+}
+.saved-card .thumb {
+  width: 96px; height: 96px; border-radius: 12px;
+  background-size: cover; background-position: center;
+}
+.saved-card .body { display: flex; flex-direction: column; gap: 4px; min-width: 0; padding: 4px 0; }
+.saved-card .eye {
+  font-size: 10px; font-weight: 700; letter-spacing: 0.1em;
+  text-transform: uppercase; color: var(--p-accent);
+}
+.saved-card .title {
+  font-size: 14px; font-weight: 600; line-height: 1.3; color: var(--p-text);
+}
+.saved-card .meta {
+  font-size: 11px; color: var(--p-text-3);
+  margin-top: auto;
+  display: flex; align-items: center; gap: 6px;
+}
+.saved-card .meta .dot {
+  width: 3px; height: 3px; border-radius: 999px;
+  background: var(--p-text-3);
+}
+.saved-card .bookmark {
+  width: 36px; height: 36px;
+  display: grid; place-items: center;
+  color: var(--p-accent);
+  align-self: flex-start;
+}
+.saved-card .bookmark svg { width: 20px; height: 20px; }
+
+.saved-empty {
+  text-align: center;
+  padding: 80px 30px 0;
+  display: flex; flex-direction: column; align-items: center; gap: 14px;
+}
+.saved-empty .icon {
+  width: 72px; height: 72px;
+  border-radius: 999px;
+  background: var(--vossi-inverse-5);
+  display: grid; place-items: center;
+  color: var(--p-text-2);
+}
+.saved-empty .icon svg { width: 32px; height: 32px; }
+.saved-empty h3 {
+  margin: 0; font-size: 20px; font-weight: 700;
+  color: var(--p-text); letter-spacing: -0.015em;
+}
+.saved-empty p { margin: 0; font-size: 14px; color: var(--p-text-2); max-width: 280px; }
+
+/* --- Settings flow --- */
+.settings-pad { padding: 6px 0 12px; }
+
+.settings-profile {
+  margin: 10px 22px 6px;
+  display: grid; grid-template-columns: 56px 1fr auto;
+  gap: 14px; align-items: center;
+  padding: 14px 16px;
+  border-radius: 18px;
+  background: var(--p-elevated);
+  border: 1px solid var(--glass-stroke);
+}
+.settings-profile .avatar {
+  width: 56px; height: 56px; border-radius: 999px;
+  display: grid; place-items: center;
+  background: linear-gradient(140deg, var(--p-accent), #7a0000);
+  color: #fff; font-size: 22px; font-weight: 700;
+  letter-spacing: -0.01em;
+}
+.settings-profile .who { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.settings-profile .who .name {
+  font-size: 16px; font-weight: 700;
+  color: var(--p-text); letter-spacing: -0.01em;
+}
+.settings-profile .who .sub { font-size: 12px; color: var(--p-text-3); }
+.settings-profile .edit {
+  font-size: 12px; font-weight: 600;
+  color: var(--p-accent);
+  padding: 6px 10px;
+  border-radius: 100px;
+  background: var(--p-accent-soft);
+}
+
+.settings-section { margin: 18px 22px 0; }
+.settings-section h4 {
+  margin: 0 4px 8px;
+  font-size: 11px; font-weight: 700;
+  letter-spacing: 0.08em; text-transform: uppercase;
+  color: var(--p-text-3);
+}
+.settings-list {
+  border-radius: 18px;
+  background: var(--p-elevated);
+  border: 1px solid var(--glass-stroke);
+  overflow: hidden;
+}
+.settings-row {
+  display: grid; grid-template-columns: 28px 1fr auto;
+  gap: 12px; align-items: center;
+  padding: 14px 16px;
+  border-top: 1px solid var(--p-line);
+  color: var(--p-text);
+  cursor: pointer;
+  background: transparent;
+}
+.settings-row:first-child { border-top: none; }
+.settings-row:hover { background: var(--vossi-inverse-5); }
+.settings-row .lead {
+  display: grid; place-items: center;
+  color: var(--p-text-2);
+}
+.settings-row .lead svg { width: 20px; height: 20px; }
+.settings-row .center { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.settings-row .label { font-size: 14px; font-weight: 600; color: var(--p-text); }
+.settings-row .sub { font-size: 12px; color: var(--p-text-3); }
+.settings-row .trail {
+  font-size: 13px; color: var(--p-text-3);
+  display: flex; align-items: center; gap: 6px;
+}
+.settings-row .trail svg { width: 16px; height: 16px; opacity: 0.7; }
+.settings-row.danger .label { color: var(--p-accent); }
+.settings-row.danger .lead { color: var(--p-accent); }
+
+/* In-row toggle (smaller than rail toggle) */
+.row-toggle {
+  width: 44px; height: 26px; border-radius: 999px;
+  background: var(--vossi-inverse-10);
+  position: relative;
+  transition: background .12s ease;
+  flex-shrink: 0;
+}
+.row-toggle::after {
+  content: ""; position: absolute; top: 3px; left: 3px;
+  width: 20px; height: 20px; border-radius: 999px;
+  background: #fff;
+  box-shadow: 0 1px 3px rgba(0,0,0,0.18);
+  transition: transform .12s ease;
+}
+.row-toggle[aria-pressed="true"] { background: var(--p-accent); }
+.row-toggle[aria-pressed="true"]::after { transform: translateX(18px); }
+
+/* Settings: theme segmented */
+.theme-seg {
+  display: flex; gap: 4px;
+  padding: 4px;
+  background: var(--vossi-inverse-5);
+  border-radius: 100px;
+}
+[data-tone="evening"] .theme-seg,
+[data-tone="pulse"]  .theme-seg { background: rgba(255,255,255,0.08); }
+.theme-seg button {
+  flex: 1; min-width: 0;
+  padding: 8px 12px;
+  border-radius: 100px;
+  font-family: inherit;
+  font-size: 12px; font-weight: 600;
+  color: var(--p-text-3);
+  background: transparent;
+  cursor: pointer;
+}
+.theme-seg button[aria-pressed="true"] {
+  background: var(--p-bg);
+  color: var(--p-text);
+  box-shadow: 0 1px 3px rgba(0,0,0,0.08);
+}
+[data-theme="dark"] .theme-seg button[aria-pressed="true"] {
+  background: var(--vossi-bg-secondary);
+}
+
+/* Settings: quiet-hours range */
+.quiet-row {
+  display: grid; grid-template-columns: 1fr auto 1fr;
+  gap: 12px; align-items: center;
+  padding: 14px 16px;
+  border-top: 1px solid var(--p-line);
+}
+.quiet-row .time {
+  display: flex; flex-direction: column; gap: 2px;
+}
+.quiet-row .time .lab { font-size: 11px; color: var(--p-text-3); font-weight: 600; letter-spacing: 0.04em; text-transform: uppercase; }
+.quiet-row .time .val { font-size: 16px; font-weight: 700; color: var(--p-text); font-variant-numeric: tabular-nums; letter-spacing: -0.01em; }
+.quiet-row .arrow {
+  width: 24px; height: 24px; display: grid; place-items: center; color: var(--p-text-3);
+}
+.quiet-row .arrow svg { width: 14px; height: 14px; }
+
+/* Settings: chip grid (Topics) */
+.chip-grid {
+  display: flex; flex-wrap: wrap; gap: 8px;
+  padding: 4px 0 4px;
+}
+.chip-grid .pick {
+  padding: 9px 14px;
+  border-radius: 999px;
+  background: var(--p-elevated);
+  border: 1px solid var(--p-line);
+  font-size: 13px; font-weight: 500;
+  color: var(--p-text);
+  cursor: pointer;
+}
+.chip-grid .pick[aria-pressed="true"] {
+  background: var(--p-text);
+  color: var(--p-bg);
+  border-color: transparent;
+  font-weight: 700;
+}
+
+/* Standalone (PWA on iPhone) — hide rail, full-bleed phone */
+@media (display-mode: standalone) {
+  .rail { display: none; }
+  .layout { grid-template-columns: 1fr; }
+  .stage { padding: 0; min-height: 100vh; min-height: 100svh; align-items: stretch; justify-content: stretch; background: #000; }
+  .device {
+    width: 100vw; height: 100vh; height: 100svh;
+    border-radius: 0; padding: 0;
+    background: var(--p-bg);
+    box-shadow: none;
+  }
+  .device::after { display: none; }
+  .screen { border-radius: 0; }
+  .island { display: none; }
+  .home-indicator { bottom: max(7px, env(safe-area-inset-bottom)); }
+  .status-bar { padding-top: max(18px, env(safe-area-inset-top)); }
+  .stage-footer { display: none; }
+  .floating-controls { display: grid; }
+}
+.floating-controls {
+  display: none;
+  position: fixed; left: 16px; bottom: 110px;
+  width: 44px; height: 44px;
+  background: rgba(0,0,0,0.55); color: #fff;
+  border-radius: 999px;
+  place-items: center;
+  z-index: 60;
+  backdrop-filter: blur(12px);
+}
+
+/* Responsive: shrink the phone if the viewport is small */
+@media (max-width: 900px) and (display-mode: browser) {
+  .layout { grid-template-columns: 1fr; }
+  .rail {
+    position: relative; height: auto; border-right: none;
+    border-bottom: 1px solid var(--page-line);
+  }
+  .stage { padding: 24px 16px; }
+}
+@media (max-height: 920px) and (min-width: 901px) {
+  .device { transform: scale(0.92); transform-origin: center; }
+}
+@media (max-height: 820px) and (min-width: 901px) {
+  .device { transform: scale(0.82); }
+}
+</style>
+</head>
+<body data-theme="light">
+
+<div class="layout">
+  <!-- ============ Control rail ============ -->
+  <aside class="rail">
+    <div class="brand">
+      <div class="brand-mark">
+        <svg viewBox="0 0 24 24" fill="currentColor"><path d="M12 2 L13.5 9 L21 12 L13.5 15 L12 22 L10.5 15 L3 12 L10.5 9 Z"/></svg>
+      </div>
+      <div>
+        <div class="brand-title">World News Concierge</div>
+        <div class="brand-sub">prototype · v2 · Vossi</div>
+      </div>
+    </div>
+
+    <h3>Flow</h3>
+    <div class="seg" id="segFlow">
+      <button data-flow="onboarding">Onboarding</button>
+      <button data-flow="home">Home</button>
+      <button data-flow="morning">Morning</button>
+      <button data-flow="midday">Midday</button>
+      <button data-flow="evening">Evening</button>
+      <button data-flow="search">Search</button>
+      <button data-flow="saved">Saved</button>
+      <button data-flow="settings">Settings</button>
+    </div>
+
+    <h3>Home variant</h3>
+    <div class="seg" id="segVariant">
+      <button data-variant="A">A · Pure chat</button>
+      <button data-variant="B">B · Hybrid</button>
+      <button data-variant="C">C · Feed</button>
+    </div>
+
+    <h3>Step</h3>
+    <div class="step-row">
+      <button class="step-btn" id="btnPrev" aria-label="Previous step">
+        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><polyline points="15,18 9,12 15,6"/></svg>
+      </button>
+      <div class="step-count" id="stepCount">1 / 1</div>
+      <button class="step-btn" id="btnNext" aria-label="Next step">
+        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><polyline points="9,18 15,12 9,6"/></svg>
+      </button>
+    </div>
+
+    <h3>Active screen</h3>
+    <div class="legend" id="legend"><ol></ol></div>
+
+    <h3>Overlays</h3>
+    <div class="toggle-row">
+      <div>
+        <div class="toggle-label">Concierge open</div>
+        <div class="toggle-sub">Slides up from search button</div>
+      </div>
+      <button class="toggle" id="tglConcierge" aria-pressed="false" aria-label="Toggle concierge"></button>
+    </div>
+    <div class="toggle-row">
+      <div>
+        <div class="toggle-label">Dark theme</div>
+        <div class="toggle-sub">Page chrome only</div>
+      </div>
+      <button class="toggle" id="tglTheme" aria-pressed="false" aria-label="Toggle theme"></button>
+    </div>
+
+    <button class="reset-btn" id="btnReset">Reset preview</button>
+  </aside>
+
+  <!-- ============ Phone stage ============ -->
+  <main class="stage">
+    <div class="device-wrap">
+      <div class="device">
+        <div class="screen" id="screen" data-tone="morning">
+          <div class="scenic"></div>
+          <div class="island"></div>
+          <div class="status-bar" id="statusBar">
+            <span id="statusTime">9:41</span>
+            <div class="status-right">
+              <svg viewBox="0 0 18 12" fill="currentColor"><path d="M1 9h2v3H1zM5 7h2v5H5zM9 4h2v8H9zM13 1h2v11h-2z"/></svg>
+              <svg viewBox="0 0 16 12" fill="none" stroke="currentColor" stroke-width="1.4"><path d="M2 5 a 9 9 0 0 1 12 0"/><path d="M4 7.3 a 6 6 0 0 1 8 0"/><circle cx="8" cy="9.5" r="1" fill="currentColor"/></svg>
+              <span class="battery"><span class="battery-fill"></span></span>
+            </div>
+          </div>
+          <div class="body" id="body"></div>
+
+          <!-- dock = 4-tab Vossi bottom nav (Home / Search / Saved / Settings) + concierge button -->
+          <div class="dock" id="dock">
+            <div class="tab-pill" role="tablist">
+              <button class="tab-btn" data-tab="home" aria-pressed="true" aria-label="Home">
+                <svg viewBox="0 0 24 24" fill="currentColor"><path d="M3 11.5 L12 4 L21 11.5 V20 a1 1 0 0 1 -1 1 h-5 v-6 h-6 v6 H4 a1 1 0 0 1 -1 -1 Z"/></svg>
+              </button>
+              <button class="tab-btn" data-tab="search" aria-label="Search">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round"><circle cx="11" cy="11" r="6.5"/><path d="m20 20 -4.5 -4.5"/></svg>
+              </button>
+              <button class="tab-btn" data-tab="saved" aria-label="Saved">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M6 3 h12 v18 l-6 -4 l-6 4 z"/></svg>
+              </button>
+              <button class="tab-btn" data-tab="settings" aria-label="Settings">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg>
+              </button>
+            </div>
+            <button class="tab-search" id="btnConcierge" aria-label="Open concierge">
+              <svg viewBox="0 0 24 24" fill="currentColor"><path d="M12 2 L13.5 9 L21 12 L13.5 15 L12 22 L10.5 15 L3 12 L10.5 9 Z"/><path d="M19 3 L19.7 5.5 L22 6 L19.7 6.5 L19 9 L18.3 6.5 L16 6 L18.3 5.5 Z" opacity="0.7"/></svg>
+            </button>
+          </div>
+
+          <div class="home-indicator"></div>
+          <div class="scrim" id="scrim"></div>
+          <div class="concierge" id="concierge"></div>
+        </div>
+      </div>
+    </div>
+    <div class="stage-footer">World News Concierge prototype · styled with Vossi Mobile Apps UI Kit 2.0 · state in localStorage</div>
+  </main>
+</div>
+
+<button class="floating-controls" id="floatingControls" aria-label="Show controls">
+  <svg width="20" height="20" viewBox="0 0 24 24" fill="currentColor"><circle cx="6" cy="12" r="2"/><circle cx="12" cy="12" r="2"/><circle cx="18" cy="12" r="2"/></svg>
+</button>
+
+<script>
+/* ===========================================================================
+   World News Concierge — single-file prototype (vanilla JS)
+   =========================================================================== */
+
+/* ---------------------------------------------------------- Icons (inline SVG) */
+const ICON = {
+  play:    `<svg viewBox="0 0 24 24" fill="currentColor"><path d="M7 5 v14 L19 12 Z"/></svg>`,
+  pause:   `<svg viewBox="0 0 24 24" fill="currentColor"><rect x="6" y="5" width="4" height="14" rx="1"/><rect x="14" y="5" width="4" height="14" rx="1"/></svg>`,
+  back15:  `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M3 12 a9 9 0 1 0 3-6.7"/><polyline points="3,3 3,9 9,9"/><text x="12" y="15.5" font-size="7" font-weight="700" fill="currentColor" stroke="none">15</text></svg>`,
+  fwd30:   `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12 a9 9 0 1 1 -3-6.7"/><polyline points="21,3 21,9 15,9"/><text x="9" y="15.5" font-size="7" font-weight="700" fill="currentColor" stroke="none">30</text></svg>`,
+  mic:     `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="3" width="6" height="11" rx="3" fill="currentColor" stroke="none"/><path d="M5 11 a7 7 0 0 0 14 0"/><line x1="12" y1="18" x2="12" y2="22"/></svg>`,
+  send:    `<svg viewBox="0 0 24 24" fill="currentColor"><path d="M3 12 L22 3 L19 12 L22 21 Z"/></svg>`,
+  cast:    `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M3 17 a4 4 0 0 1 4 4"/><path d="M3 13 a8 8 0 0 1 8 8"/><path d="M3 9 a12 12 0 0 1 12 12"/><rect x="3" y="3" width="18" height="14" rx="2"/></svg>`,
+  share:   `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3 v12"/><path d="M8 7 L12 3 L16 7"/><path d="M5 13 v6 a2 2 0 0 0 2 2 h10 a2 2 0 0 0 2 -2 v-6"/></svg>`,
+  follow:  `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="9" r="4"/><path d="M4 21 c1-4 4-6 8-6 s7 2 8 6"/><line x1="20" y1="3" x2="20" y2="9"/><line x1="17" y1="6" x2="23" y2="6"/></svg>`,
+  volume:  `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><polygon points="3,9 7,9 12,5 12,19 7,15 3,15" fill="currentColor"/><path d="M16 8 a5 5 0 0 1 0 8"/></svg>`,
+  snooze:  `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12.7 A9 9 0 1 1 11.3 3 a7 7 0 0 0 9.7 9.7Z" fill="currentColor"/></svg>`,
+  cal:     `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="5" width="18" height="16" rx="2"/><line x1="3" y1="10" x2="21" y2="10"/><line x1="8" y1="3" x2="8" y2="7"/><line x1="16" y1="3" x2="16" y2="7"/></svg>`,
+  device:  `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="4" width="20" height="13" rx="2"/><line x1="8" y1="21" x2="16" y2="21"/><line x1="12" y1="17" x2="12" y2="21"/></svg>`,
+  homepod: `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M6 3 h12 l-1 18 h-10 Z"/><circle cx="12" cy="11" r="3"/></svg>`,
+  carplay: `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M3 12 L5 7 a2 2 0 0 1 2 -1 h10 a2 2 0 0 1 2 1 l2 5 v5 a1 1 0 0 1 -1 1 h-2 a1 1 0 0 1 -1 -1 v-1 H7 v1 a1 1 0 0 1 -1 1 H4 a1 1 0 0 1 -1 -1 z"/><circle cx="7" cy="14" r="1" fill="currentColor"/><circle cx="17" cy="14" r="1" fill="currentColor"/></svg>`,
+  check:   `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><polyline points="5,12 10,17 19,7"/></svg>`,
+  x:       `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><line x1="6" y1="6" x2="18" y2="18"/><line x1="6" y1="18" x2="18" y2="6"/></svg>`,
+  plus:    `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg>`,
+  bookmark:`<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M6 3 h12 v18 l-6 -4 l-6 4 z"/></svg>`,
+  bookmarkFill: `<svg viewBox="0 0 24 24" fill="currentColor"><path d="M6 3 h12 v18 l-6 -4 l-6 4 z"/></svg>`,
+  clock:   `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><polyline points="12,7 12,12 15.5,14"/></svg>`,
+  trend:   `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><polyline points="3,17 9,11 13,15 21,7"/><polyline points="14,7 21,7 21,14"/></svg>`,
+  chevR:   `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="9,6 15,12 9,18"/></svg>`,
+  bell:    `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M6 9 a6 6 0 0 1 12 0 c0 4 1.5 5 2 6 H4 c0.5 -1 2 -2 2 -6"/><path d="M10 21 a2 2 0 0 0 4 0"/></svg>`,
+  gear:    `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg>`,
+  user:    `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="8" r="4"/><path d="M4 20c1.5-3.6 4.6-5.5 8-5.5s6.5 1.9 8 5.5"/></svg>`,
+  topics:  `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M7 7 h13"/><path d="M7 12 h13"/><path d="M7 17 h13"/><circle cx="4" cy="7" r="1.2" fill="currentColor"/><circle cx="4" cy="12" r="1.2" fill="currentColor"/><circle cx="4" cy="17" r="1.2" fill="currentColor"/></svg>`,
+  voice:   `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11 a7 7 0 0 0 14 0"/><line x1="12" y1="18" x2="12" y2="22"/></svg>`,
+  briefT:  `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><polyline points="12,6 12,12 17,15"/></svg>`,
+  signout: `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M14 4 h4 a2 2 0 0 1 2 2 v12 a2 2 0 0 1 -2 2 h-4"/><polyline points="9,7 4,12 9,17"/><line x1="4" y1="12" x2="15" y2="12"/></svg>`,
+  sun:     `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="4"/><line x1="12" y1="3" x2="12" y2="5"/><line x1="12" y1="19" x2="12" y2="21"/><line x1="3" y1="12" x2="5" y2="12"/><line x1="19" y1="12" x2="21" y2="12"/><line x1="5.6" y1="5.6" x2="7" y2="7"/><line x1="17" y1="17" x2="18.4" y2="18.4"/><line x1="5.6" y1="18.4" x2="7" y2="17"/><line x1="17" y1="7" x2="18.4" y2="5.6"/></svg>`,
+  moon:    `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12.7 A9 9 0 1 1 11.3 3 a7 7 0 0 0 9.7 9.7Z"/></svg>`,
+  tv:      `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="5" width="18" height="13" rx="2"/><line x1="8" y1="22" x2="16" y2="22"/></svg>`,
+  speaker: `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><rect x="6" y="3" width="12" height="18" rx="2"/><circle cx="12" cy="14" r="3"/><circle cx="12" cy="6.5" r="0.8" fill="currentColor"/></svg>`,
+  spark:   `<svg viewBox="0 0 24 24" fill="currentColor"><path d="M12 2 L13.5 9 L21 12 L13.5 15 L12 22 L10.5 15 L3 12 L10.5 9 Z"/></svg>`,
+  search:  `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"><circle cx="11" cy="11" r="6.5"/><path d="m20 20 -4.5 -4.5"/></svg>`,
+  topic:   `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M4 4 h7 v7 h-7 z"/><path d="M13 4 h7 v7 h-7 z"/><path d="M4 13 h7 v7 h-7 z"/><circle cx="16.5" cy="16.5" r="3.5"/></svg>`,
+  // CNN wordmark — vector asset imported from Vossi Mobile Apps UI Kit 2.0
+  // (Figma node 16186:8021). Refreshable via the Figma MCP if the source updates.
+  cnn:     `<svg viewBox="0 0 61.9844 27.8836" fill="none" xmlns="http://www.w3.org/2000/svg" aria-hidden="true"><path fill-rule="evenodd" clip-rule="evenodd" d="M4.69919 13.9422C4.69919 19.0599 8.99697 23.2233 14.2796 23.2233H23.1955C23.7573 23.2233 24.193 22.7055 24.193 22.26L24.1931 5.24463C24.1931 4.34979 24.7712 3.59577 25.6317 3.36863C26.3673 3.17449 27.4005 3.37421 28.0953 4.51733C28.1325 4.57856 31.1346 9.59265 34.0378 14.4416C36.5871 18.6993 38.9949 22.7207 39.0365 22.7895C39.3404 23.2898 39.7671 23.5243 40.1771 23.4159C40.4408 23.3463 40.749 23.1011 40.749 22.6389V5.24463C40.7492 4.34852 41.3251 3.59438 42.1824 3.36805C42.9135 3.17507 43.9413 3.37572 44.6353 4.51733C44.6706 4.5753 47.3064 8.97769 50.097 13.6385C52.7674 18.0984 55.5286 22.71 55.5762 22.789C55.8805 23.2895 56.3072 23.5243 56.7171 23.4159C56.9811 23.3463 57.2892 23.1011 57.2892 22.639L57.2893 0.104134H53.7539V13.5205C53.7539 13.5205 48.0116 3.93642 47.7478 3.50259C44.1024 -2.4965 37.2139 -0.0172764 37.2138 5.14692V13.5205C37.2138 13.5205 31.4716 3.93642 31.2081 3.50259C27.5623 -2.4965 20.6741 -0.0172764 20.6737 5.14692V18.8713C20.6756 19.3703 20.2882 19.8053 19.7244 19.8065H14.3173C10.9743 19.8065 8.26437 17.1809 8.26437 13.9419C8.26437 10.7032 10.9743 8.07774 14.3173 8.07774H18.91V4.66047H14.2796C8.99697 4.66047 4.69919 8.82422 4.69919 13.9422" fill="currentColor"/><path d="M18.9102 0.103866V3.52183H14.2793C8.34865 3.52197 3.52364 8.19585 3.52344 13.9418C3.52344 19.508 8.05162 24.0692 13.7266 24.349L14.2793 24.3627H23.1953C24.353 24.3627 25.3691 23.3801 25.3691 22.2601V5.24449C25.3692 4.78261 25.6775 4.53771 25.9414 4.46812C26.1463 4.41406 26.355 4.4455 26.5508 4.55308C26.6489 4.60702 26.7437 4.67995 26.833 4.77086C26.922 4.86149 27.0061 4.97009 27.082 5.09508C27.1409 5.19271 30.2642 10.4095 33.0205 15.013C35.6882 19.4685 37.9924 23.3171 38.0225 23.3666C38.1094 23.5095 38.2016 23.6378 38.2979 23.7523C38.8747 24.4388 39.5973 24.634 40.1973 24.5687C40.2973 24.5578 40.3943 24.5393 40.4863 24.515C40.7014 24.4582 40.8991 24.3689 41.0742 24.2523C41.1617 24.1941 41.2435 24.1289 41.3193 24.058C41.661 23.7385 41.8778 23.2978 41.918 22.805C41.9224 22.7503 41.9248 22.6949 41.9248 22.639V5.24449C41.9249 4.91081 42.0953 4.63567 42.3682 4.51109L42.4912 4.46715C42.8959 4.36049 43.3187 4.59549 43.6221 5.09508C43.6793 5.18974 46.4249 9.7754 49.0801 14.2103C52.3727 19.7095 54.5328 23.3179 54.5625 23.3666C55.1083 24.2645 55.8633 24.5804 56.5186 24.5804C56.6972 24.5804 56.8686 24.5565 57.0264 24.515C57.8868 24.2877 58.4648 23.5339 58.4648 22.639V0.103866H61.9844V22.7367C61.984 27.9008 55.0959 30.38 51.4502 24.3812C51.1867 23.9474 45.4443 14.3627 45.4443 14.3627V22.7367C45.4439 27.9008 38.5558 30.3799 34.9102 24.3812C34.6467 23.9474 28.9043 14.3627 28.9043 14.3627V22.2562C28.9087 25.8391 26.7072 27.7819 23.2852 27.7796H14.2832C6.3949 27.7795 0 21.5841 0 13.9418C0.000205239 6.29926 6.39503 0.103966 14.2832 0.103866H18.9102Z" fill="currentColor"/></svg>`,
+  globe:   `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M3 12 h18"/><path d="M12 3 c3 3 3 15 0 18"/><path d="M12 3 c-3 3 -3 15 0 18"/></svg>`,
+  arrowR:  `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><line x1="5" y1="12" x2="19" y2="12"/><polyline points="13,6 19,12 13,18"/></svg>`,
+  more:    `<svg viewBox="0 0 24 24" fill="currentColor"><circle cx="6" cy="12" r="2"/><circle cx="12" cy="12" r="2"/><circle cx="18" cy="12" r="2"/></svg>`,
+  block:   `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"><rect x="3" y="5" width="18" height="14" rx="2"/><line x1="3" y1="10" x2="21" y2="10"/><rect x="6" y="13" width="6" height="3" fill="currentColor" stroke="none"/></svg>`,
+  star:    `<svg viewBox="0 0 24 24" fill="currentColor"><path d="M12 3 l2.6 5.7 6.2 0.6 -4.7 4.2 1.4 6.1 -5.5 -3.2 -5.5 3.2 1.4 -6.1 -4.7 -4.2 6.2 -0.6 z"/></svg>`,
+};
+
+/* ---------------------------------------------------------- Mock content
+   Content snapshot: CNN homepage, 2026-12-02.
+   Re-run the /update-content skill to refresh from www.cnn.com.
+   img: fields stripped — run /update-images next to repopulate photography.
+*/
+const MOCK = {
+  spotlight: {
+    eyebrow: "LIVE UPDATES",
+    title: "New Covid-19 variant is driving up US cases — here's what to know",
+    meta:   "Live · Updated 8 min ago · CNN Health",
+    img:    "wnc-images/spotlight-new-covid-19-variant-is-driving-up-us-cases-here-s-3c068b.jpg",
+  },
+  stories: [
+    { eye:"CLIMATE",  title:"The planet just exceeded 1.5°C for a full year for the first time, new data shows",    art:"climate", dur:"3:24", img:"wnc-images/stories-0-the-planet-just-exceeded-1-5-c-for-a-full-year-for-97aaea.jpg" },
+    { eye:"BUSINESS", title:"DOJ intensifies probe into alleged Nvidia chip smuggling pipeline",                    art:"econ",    dur:"3:08", img:"wnc-images/stories-1-doj-intensifies-probe-into-alleged-nvidia-chip-smu-2a2a88.jpg" },
+    { eye:"POLITICS", title:"Republicans break with Trump in rare bipartisan push",                                  art:"news",    dur:"2:48", img:"wnc-images/stories-2-republicans-break-with-trump-in-rare-bipartisan-pu-0de8e7.jpg" },
+    { eye:"SPORTS",   title:"MLB locks out players amid owners' push for a salary cap",                              art:"sports",  dur:"2:35", img:"wnc-images/stories-3-mlb-locks-out-players-amid-owners-push-for-a-salar-ec77fe.jpg" },
+    { eye:"CULTURE",  title:"Maceo Parker, whose saxophone helped define James Brown's funk, dies at 83",            art:"culture", dur:"2:55", img:"wnc-images/stories-4-maceo-parker-whose-saxophone-helped-define-james-b-0b03fe.jpg" },
+  ],
+  topics: ["New Covid variant", "Nvidia chip probe", "Planet past 1.5°C", "MLB lockout", "Maceo Parker", "Taylor Swift on AI", "Hasan execution"],
+  prompts: {
+    A: ["What's this new Covid-19 variant about?", "Walk me through the Nvidia chip probe", "Catch me up on the MLB lockout"],
+    B: ["Which Republicans broke with Trump — and why?", "What does crossing 1.5°C actually mean?", "How bad is the new Covid variant?"],
+    C: ["Today, in 5 minutes", "MLB lockout, explained", "Maceo Parker's legacy, in a paragraph"],
+  },
+  brief: {
+    chapters: [
+      { t:"World",       time:"0:00", active:true },
+      { t:"Markets",     time:"1:30" },
+      { t:"Tech & AI",   time:"2:50" },
+      { t:"Sports",      time:"4:10" },
+      { t:"What's next", time:"4:40" },
+    ],
+  },
+  summary: [
+    { eye:"HEALTH",   art:"health",  title:"New Covid variant: what we know about transmission and symptoms",       meta:"6 sources · 3 min read", img:"wnc-images/summary-0-new-covid-variant-what-we-know-about-transmission--1958df.jpg" },
+    { eye:"BUSINESS", art:"econ",    title:"DOJ's Nvidia probe: tracing the chip smuggling pipeline",               meta:"5 sources · 3 min read", img:"wnc-images/summary-1-doj-s-nvidia-probe-tracing-the-chip-smuggling-pipe-351c4e.jpg" },
+    { eye:"CLIMATE",  art:"climate", title:"The planet's new 1.5°C threshold, in five numbers",                     meta:"4 sources · 3 min read", img:"wnc-images/summary-2-the-planet-s-new-1-5-c-threshold-in-five-numbers-e0bdb3.jpg" },
+  ],
+  later: [
+    { name:"New Covid variant · follow-up",            art:"health",  when:"~1:00 pm · 8 min", img:"wnc-images/later-0-new-covid-variant-follow-up-b3412b.jpg" },
+    { name:"Nvidia chip probe · tech & policy",        art:"tech",    when:"~3:30 pm · 6 min", img:"wnc-images/later-1-nvidia-chip-probe-tech-policy-5aa879.jpg" },
+    { name:"Maceo Parker · tribute mix",               art:"culture", when:"Tonight · 7 min",  img:"wnc-images/later-2-maceo-parker-tribute-mix-af2f82.jpg" },
+  ],
+  threads: [
+    { eye:"HEALTH",   title:"The new Covid variant, reality-checked",         desc:"The strain is spreading fast enough to show up in surveillance data in six states, but early serology suggests existing boosters still blunt severe disease. We trace what's known, what's still fuzzy, and what the CDC has quietly stopped publishing." },
+    { eye:"BUSINESS", title:"DOJ's Nvidia chip pipeline probe",               desc:"A former Nvidia employee and three customs-adjacent shell companies are now at the center of the Justice Department's sanctions-evasion case. We walk through what they're accused of, what Nvidia knew, and what the H200 ban actually covers." },
+    { eye:"CLIMATE",  title:"Past 1.5°C for the first full year",             desc:"The twelve-month running mean just crossed the Paris threshold for the first full year on record. We unpack what that single data point does — and doesn't — mean for the pledges governments still carry into COP." },
+  ],
+  infographic: {
+    label: "COVID VARIANT SURVEILLANCE",
+    stat:  "3.1×",
+    statSub: "Doubling time of the new variant in sampled wastewater since Nov 1",
+    facts: [
+      { num:"6 states", body:"Where the variant is now dominant in weekly surveillance" },
+      { num:"87%",      body:"Of boosted adults still show neutralizing antibodies at 90 days" },
+      { num:"14 d",     body:"Median incubation now observed in household transmission studies" },
+      { num:"0 deaths", body:"Attributed solely to the variant so far — the risk is hospital strain" },
+    ],
+    cited: "CDC wastewater · CNN, Reuters, AP",
+  },
+  article: {
+    eye: "ANALYSIS",
+    title: "The planet just crossed 1.5°C for a full year. What that actually means",
+    meta:  ["By Laura Paddison", "12 min read", "Updated 47 min ago"],
+    body: [
+      "The twelve-month running mean of global surface temperature, the headline number most climate scientists reach for first, has now sat above the 1.5°C threshold for a full calendar year — the first time that has happened in the instrumental record. The datasets that have reported this — Copernicus, Berkeley Earth, and NASA's GISTEMP — converged on it within a week of each other, which is unusual, and which climatologists read as the clearest signal yet that the Paris reference point is no longer a ceiling to defend but a line the climate system has already crossed.",
+      "Inside the UN climate secretariat the framing is risk-adjusted. A senior official, in a briefing held after the Copernicus dataset posted, described the twelve-month number as 'a technical breach, not a political one' — pointing to the Paris text itself, which measures the threshold against a longer baseline that the current record does not yet exceed. But the governments who push back hardest on the 'technical breach' reading are precisely the ones whose NDCs hinge on 1.5°C still being a credible target, and the IPCC's working groups have begun quietly rewriting that section of the AR7 outline.",
+    ],
+    quote: "The threshold wasn't crossed today. It was crossed over the past twelve months. What's changed today is that we can finally see it.",
+    body2: [
+      "The harder question is operational. Insurance regulators in three G7 capitals have already asked the climate secretariat for guidance on how to re-price catastrophe cover against a baseline that assumes the breach is persistent, not transient. That's the part of the story that's just beginning.",
+    ],
+    cited: "11 sources cited · Last reviewed 53 min ago",
+  },
+  evening: [
+    { kind:"DOCUMENTARY", art:"culture", title:"Maceo: The Funk, The Horn, The Life",       meta:"60 min · CNN",              img:"wnc-images/evening-0-maceo-the-funk-the-horn-the-life-15502d.jpg" },
+    { kind:"LIVE",        art:"news",    title:"Catch up on today's global news",           meta:"On now · CNN International", img:"wnc-images/evening-1-catch-up-on-today-s-global-news-4f06ce.jpg" },
+    { kind:"PODCAST",     art:"news",    title:"All There Is with Anderson Cooper",         meta:"38 min · S4 E2",            img:"wnc-images/evening-2-all-there-is-with-anderson-cooper-f7afd9.jpg" },
+    { kind:"SERIES",      art:"climate", title:"Weathered: a season of extremes",           meta:"S2 · 6 eps",                img:"wnc-images/evening-3-weathered-a-season-of-extremes-064969.jpg" },
+  ],
+  doc: {
+    eye: "DOCUMENTARY",
+    title: "Maceo: The Funk, The Horn, The Life",
+    meta: ["2026", "60 min", "PG", "Culture"],
+    desc: "From North Carolina church halls to Fela's Lagos rehearsals and back onto James Brown's horn line, a reported feature on the saxophonist who died this week at 83 — and on a six-decade run that defined what the word 'funk' meant for everyone who came after.",
+    art: "culture",
+    img: "wnc-images/doc-maceo-the-funk-the-horn-the-life-15502d.jpg",
+  },
+};
+
+/* ---------------------------------------------------------- Flow definitions */
+const FLOWS = {
+  onboarding: {
+    label: "Onboarding",
+    tone:  "neutral",
+    time:  "9:41",
+    screens: [
+      { id:"onb-welcome",  title:"Welcome" },
+      { id:"onb-about",    title:"About you" },
+      { id:"onb-formats",  title:"Formats by time of day" },
+    ],
+  },
+  home: {
+    label: "Home",
+    tone:  "neutral", // overridden per variant
+    time:  "9:41",
+    screens: [{ id:"home-variant", title:"Home (A / B / C)" }],
+  },
+  morning: {
+    label: "Morning catch-up",
+    tone:  "morning",
+    time:  "7:42",
+    screens: [
+      { id:"m-greet",   title:"Greeting · 5-min start" },
+      { id:"m-audio",   title:"Audio briefing player" },
+      { id:"m-summary", title:"Short summary cards" },
+      { id:"m-later",   title:"Topics for later today" },
+      { id:"m-done",    title:"All caught up" },
+    ],
+  },
+  midday: {
+    label: "Midday deep-dive",
+    tone:  "midday",
+    time:  "1:15",
+    screens: [
+      { id:"mid-threads", title:"Today's threads" },
+      { id:"mid-info",    title:"Multimedia infographic" },
+      { id:"mid-article", title:"Long-form article" },
+      { id:"mid-save",    title:"Save / Cast sheet" },
+    ],
+  },
+  evening: {
+    label: "Evening lean-back",
+    tone:  "evening",
+    time:  "9:24",
+    screens: [
+      { id:"e-grid", title:"Lean-back recommendations" },
+      { id:"e-doc",  title:"Documentary detail" },
+      { id:"e-live", title:"Live channel · vertical" },
+    ],
+  },
+  search: {
+    label: "Search",
+    tone:  "neutral",
+    time:  "10:08",
+    screens: [
+      { id:"search-results", title:"Search · recent · trending · results" },
+    ],
+  },
+  saved: {
+    label: "Saved",
+    tone:  "neutral",
+    time:  "10:14",
+    screens: [
+      { id:"saved-shelf", title:"Saved shelf · populated" },
+      { id:"saved-empty", title:"Saved shelf · empty state" },
+    ],
+  },
+  settings: {
+    label: "Settings",
+    tone:  "neutral",
+    time:  "10:22",
+    screens: [
+      { id:"settings-home",           title:"Settings · profile & sections" },
+      { id:"settings-topics",         title:"Settings · topics editor" },
+      { id:"settings-notifications",  title:"Settings · notifications" },
+    ],
+  },
+};
+
+/* ---------------------------------------------------------- State */
+const KEYS = { flow:"wnc.flow", step:"wnc.step", variant:"wnc.variant", concierge:"wnc.concierge", theme:"wnc.theme" };
+const state = {
+  flow: localStorage.getItem(KEYS.flow) || "morning",
+  step: parseInt(localStorage.getItem(KEYS.step) || "0", 10),
+  variant: localStorage.getItem(KEYS.variant) || "C",
+  concierge: localStorage.getItem(KEYS.concierge) === "1",
+  theme: localStorage.getItem(KEYS.theme) || "light",
+  activeTab: "home",
+  // v2: in-memory only (not persisted) — drives the new flows.
+  savedTab: "all",                // all | articles | audio | documentary
+  searchQuery: "Covid",            // sample query so the Search screen shows results by default
+  settingsTopics: new Set(["climate", "markets", "tech"]),
+  notifPrefs: { breaking: true, daily: true, weekend: false },
+  themeMode: "light",             // light | dark | system  (Settings → Theme segmented)
+};
+function persist() {
+  localStorage.setItem(KEYS.flow, state.flow);
+  localStorage.setItem(KEYS.step, String(state.step));
+  localStorage.setItem(KEYS.variant, state.variant);
+  localStorage.setItem(KEYS.concierge, state.concierge ? "1" : "0");
+  localStorage.setItem(KEYS.theme, state.theme);
+}
+
+function setFlow(f) {
+  state.flow = f; state.step = 0; render();
+}
+function setStep(n) {
+  const flow = FLOWS[state.flow];
+  state.step = Math.max(0, Math.min(flow.screens.length - 1, n));
+  render();
+}
+function setVariant(v) { state.variant = v; render(); }
+function setConcierge(b) { state.concierge = b; render(); }
+function setTheme(t) {
+  state.theme = t;
+  document.body.dataset.theme = t;
+  persist();
+}
+
+/* ---------------------------------------------------------- Render: shell */
+function render() {
+  persist();
+  document.body.dataset.theme = state.theme;
+
+  const flow = FLOWS[state.flow];
+  const screen = document.getElementById("screen");
+
+  // Tone: home flow uses CNN-branded "pulse" backdrop for variant A
+  // (immersive Pure-chat surface), neutral for B/C (which lean on cards/feed)
+  let tone = flow.tone;
+  if (state.flow === "home") tone = state.variant === "A" ? "pulse" : "neutral";
+  screen.dataset.tone = tone;
+
+  document.getElementById("statusTime").textContent = flow.time;
+
+  // Rail buttons
+  document.querySelectorAll('#segFlow button').forEach(b => {
+    b.setAttribute('aria-pressed', b.dataset.flow === state.flow);
+  });
+  document.querySelectorAll('#segVariant button').forEach(b => {
+    b.setAttribute('aria-pressed', b.dataset.variant === state.variant);
+    b.disabled = state.flow !== "home";
+    b.style.opacity = state.flow === "home" ? "1" : "0.55";
+  });
+  document.getElementById("stepCount").textContent = `${state.step + 1} / ${flow.screens.length}`;
+  document.getElementById("btnPrev").disabled = state.step === 0;
+  document.getElementById("btnNext").disabled = state.step >= flow.screens.length - 1;
+
+  // Legend
+  const legendOl = document.querySelector('#legend ol');
+  legendOl.innerHTML = '';
+  flow.screens.forEach((s, i) => {
+    const li = document.createElement('li');
+    li.textContent = s.title;
+    if (i === state.step) li.classList.add('is-active');
+    li.addEventListener('click', () => setStep(i));
+    legendOl.appendChild(li);
+  });
+
+  // Concierge toggle visual
+  document.getElementById("tglConcierge").setAttribute('aria-pressed', state.concierge);
+  document.getElementById("tglTheme").setAttribute('aria-pressed', state.theme === "dark");
+
+  // Tab pill — derive activeTab from current flow so the 4-tab dock stays in sync.
+  // Flows not represented in the dock (morning/midday/evening/onboarding) leave the
+  // Home tab visually active, since those are still rooted in the Home experience.
+  const flowToTab = { home:"home", search:"search", saved:"saved", settings:"settings" };
+  state.activeTab = flowToTab[state.flow] || "home";
+  document.querySelectorAll('.tab-btn').forEach(b => {
+    b.setAttribute('aria-pressed', b.dataset.tab === state.activeTab);
+  });
+
+  // Render the active screen body
+  const screenId = flow.screens[state.step].id;
+  const body = document.getElementById("body");
+  body.innerHTML = renderScreen(screenId);
+
+  // Some screens carry their own bottom CTA bar; ensure dock visibility
+  const noDock = ["onb-welcome", "onb-about", "onb-formats", "e-live"].includes(screenId);
+  document.getElementById("dock").style.display = noDock ? "none" : "flex";
+  document.querySelector(".home-indicator").style.display = "block";
+
+  // Concierge sheet
+  const conc = document.getElementById("concierge");
+  const scrim = document.getElementById("scrim");
+  conc.classList.toggle('is-open', state.concierge);
+  scrim.classList.toggle('is-on', state.concierge);
+  conc.innerHTML = renderConcierge();
+
+  // Wire body listeners (delegated below to body)
+}
+
+/* ---------------------------------------------------------- Helpers */
+// Returns an inline style="background-image:url(...); ..." fragment when the
+// MOCK entry carries a CNN image. Empty string falls back to the gradient
+// declared on the art class (art-news, art-econ, etc.). Re-run the
+// /update-images skill to refresh local images from cnn.com.
+function bgImg(img) {
+  if (!img) return "";
+  return ` style="background-image:url('${img}'); background-size:cover; background-position:center;"`;
+}
+
+// Top Navigation — Vossi UI Kit 2.0 / Top Navigation, Home (Standard) variant.
+// Used in the Hybrid (B) and Feed (C) home variants. The "Top stories" tab is
+// the active surface; "Live" and "Shorts" are inactive entry points.
+function renderTopNav(active = "top") {
+  const tabs = [
+    { id: "live",   label: "Live" },
+    { id: "top",    label: "Top stories" },
+    { id: "shorts", label: "Shorts" },
+  ];
+  return `
+    <nav class="top-nav" role="tablist" aria-label="Sections">
+      <div class="top-nav-logo" aria-label="CNN">${ICON.cnn}</div>
+      <div class="top-nav-tabs">
+        ${tabs.map(t => `<button class="top-nav-tab" role="tab" data-topnav="${t.id}" aria-pressed="${t.id === active}">${t.label}</button>`).join("")}
+      </div>
+      <button class="top-nav-search" data-action="goto-search" aria-label="Search">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+          <circle cx="11" cy="11" r="7"/>
+          <line x1="16.5" y1="16.5" x2="21" y2="21"/>
+        </svg>
+      </button>
+    </nav>
+  `;
+}
+
+/* ---------------------------------------------------------- Screen renderers */
+function renderScreen(id) {
+  switch (id) {
+    case "onb-welcome": return renderOnbWelcome();
+    case "onb-about":   return renderOnbAbout();
+    case "onb-formats": return renderOnbFormats();
+    case "home-variant":
+      if (state.variant === "A") return renderHomeA();
+      if (state.variant === "B") return renderHomeB();
+      return renderHomeC();
+    case "m-greet":   return renderMorningGreet();
+    case "m-audio":   return renderAudioPlayer();
+    case "m-summary": return renderSummaryCards();
+    case "m-later":   return renderLater();
+    case "m-done":    return renderAllCaughtUp();
+    case "mid-threads": return renderThreads();
+    case "mid-info":    return renderInfographic();
+    case "mid-article": return renderArticle();
+    case "mid-save":    return renderSaveSheet();
+    case "e-grid": return renderEveningGrid();
+    case "e-doc":  return renderDocDetail();
+    case "e-live": return renderLiveChannel();
+    case "search-results":         return renderSearch();
+    case "saved-shelf":            return renderSavedShelf();
+    case "saved-empty":            return renderSavedEmpty();
+    case "settings-home":          return renderSettingsHome();
+    case "settings-topics":        return renderSettingsTopics();
+    case "settings-notifications": return renderSettingsNotifications();
+  }
+  return `<div class="pad-x" style="padding-top:80px;">Unknown screen: ${id}</div>`;
+}
+
+/* ---------- Onboarding ---------- */
+function renderOnbWelcome() {
+  return `
+    <div class="onb-step-dots"><span class="d is-on"></span><span class="d"></span><span class="d"></span></div>
+    <div style="height: 90px;"></div>
+    <div class="onb-pad" style="text-align:center;">
+      <div style="margin: 0 auto 24px; width: 88px; height: 88px; border-radius: 20px; background: linear-gradient(160deg, var(--p-accent), #7a0000); display: grid; place-items: center; color: #fff; box-shadow: 0 12px 32px rgba(213,0,0,0.32);">
+        <svg width="40" height="40" viewBox="0 0 24 24" fill="currentColor"><path d="M12 2 L13.5 9 L21 12 L13.5 15 L12 22 L10.5 15 L3 12 L10.5 9 Z"/></svg>
+      </div>
+      <h1 class="onb-h">Your news. Your time.</h1>
+      <p class="onb-p">A calm, conversational way to catch up — paced to your day, your devices, and what you actually want to know.</p>
+    </div>
+    <div class="cta-bar">
+      <button class="cta-primary" data-action="next">Get started</button>
+      <button class="cta-secondary" data-action="skip-onboarding">Sign in</button>
+    </div>
+  `;
+}
+function renderOnbAbout() {
+  return `
+    <div class="onb-step-dots"><span class="d"></span><span class="d is-on"></span><span class="d"></span></div>
+    <div class="onb-pad">
+      <h2 class="onb-h">Tell me a bit about you.</h2>
+      <p class="onb-p">I'll use this to pace your briefings and pick the right format.</p>
+    </div>
+    <div class="onb-list">
+      <div class="onb-group">
+        <h4>Location</h4>
+        <div class="onb-chips">
+          <button class="onb-chip is-on">Auto · Atlanta, GA</button>
+          <button class="onb-chip">Use a different city</button>
+        </div>
+      </div>
+      <div class="onb-group">
+        <h4>Household</h4>
+        <div class="onb-chips">
+          <button class="onb-chip">Solo</button>
+          <button class="onb-chip">Partner</button>
+          <button class="onb-chip is-on">Parent</button>
+        </div>
+      </div>
+      <div class="onb-group">
+        <h4>How you spend your day</h4>
+        <div class="onb-chips">
+          <button class="onb-chip">Student</button>
+          <button class="onb-chip is-on">Professional</button>
+          <button class="onb-chip">Field / on the move</button>
+          <button class="onb-chip">Retired</button>
+        </div>
+      </div>
+      <div class="onb-group">
+        <h4>Topics you care about</h4>
+        <div class="onb-chips">
+          <button class="onb-chip is-on">Climate</button>
+          <button class="onb-chip is-on">Markets</button>
+          <button class="onb-chip">Politics</button>
+          <button class="onb-chip is-on">Tech & AI</button>
+          <button class="onb-chip">Sports</button>
+          <button class="onb-chip">Culture</button>
+          <button class="onb-chip">Health</button>
+        </div>
+      </div>
+    </div>
+    <div class="cta-bar">
+      <button class="cta-primary" data-action="next">Continue</button>
+    </div>
+  `;
+}
+function renderOnbFormats() {
+  const row = (when, label, primary, devices) => `
+    <div class="onb-format-row">
+      <div class="row-h"><span>${label}</span><span class="when">${when}</span></div>
+      <div class="onb-chips">
+        ${["Audio","Short video","Multimedia","Long-form"].map(f => `<button class="onb-chip${f===primary?' is-on':''}">${f}</button>`).join("")}
+      </div>
+      <div class="onb-chips" style="border-top:1px solid var(--p-line); padding-top:8px;">
+        ${devices.map(d => `<button class="onb-chip${d.on?' is-on':''}">${ICON[d.icon]||""}<span style="margin-left:4px;">${d.name}</span></button>`).join("")}
+      </div>
+    </div>
+  `;
+  return `
+    <div class="onb-step-dots"><span class="d"></span><span class="d"></span><span class="d is-on"></span></div>
+    <div class="onb-pad">
+      <h2 class="onb-h">Pick a format for each part of your day.</h2>
+      <p class="onb-p">Each can hand off to a connected device.</p>
+    </div>
+    <div class="onb-list">
+      ${row("Morning", "Catch up", "Audio", [
+        { icon:"carplay", name:"CarPlay", on:true },
+        { icon:"homepod", name:"HomePod", on:false },
+        { icon:"device", name:"Phone", on:true },
+      ])}
+      ${row("Midday", "Help me understand", "Short video", [
+        { icon:"device", name:"Phone", on:true },
+        { icon:"tv", name:"Apple TV", on:false },
+      ])}
+      ${row("Evening", "Lean back", "Multimedia", [
+        { icon:"tv", name:"Apple TV", on:true },
+        { icon:"homepod", name:"HomePod", on:true },
+      ])}
+    </div>
+    <div class="cta-bar">
+      <button class="cta-primary" data-action="finish-onboarding">Done · take me in</button>
+    </div>
+  `;
+}
+
+/* ---------- Home variants ---------- */
+function renderHomeA() {
+  return `
+    <div class="home-A-wrap body-scroll" style="overflow:hidden;">
+      <div class="home-A-greet">
+        <h1>Good morning,<br/>Sergio.</h1>
+        <p>A calm Tuesday so far. Ask me anything, or pick a starter below.</p>
+      </div>
+      <div class="home-A-suggest">
+        ${MOCK.prompts.A.map(p => `<button class="glass-chip" data-action="open-concierge">${p}</button>`).join("")}
+      </div>
+      <div class="home-A-input">
+        <div class="input-pill">
+          <input placeholder="Ask anything…" />
+          <button class="mic-btn">${ICON.mic}</button>
+          <button class="send-btn" data-action="open-concierge">${ICON.send}</button>
+        </div>
+      </div>
+    </div>
+  `;
+}
+function renderHomeB() {
+  return `
+    <div class="body-scroll">
+      ${renderTopNav("top")}
+      <div class="greet">
+        <span class="greet-time">Tuesday · 9:41 AM · Atlanta</span>
+        <span class="greet-line">Good morning. Want a 6-minute catch-up?</span>
+        <span class="greet-sub">I've prepared a short audio + 3 stories tuned to today.</span>
+      </div>
+      <div style="padding: 8px 22px 16px; display:flex; gap:8px; flex-wrap:wrap;">
+        ${MOCK.prompts.B.map(p => `<button class="glass-chip" data-action="open-concierge">${ICON.spark}${p}</button>`).join("")}
+      </div>
+      <div class="section-head">
+        <span class="section-title">For you, right now</span>
+        <span class="section-link">See all</span>
+      </div>
+      <div class="for-you-row">
+        <div class="for-you">
+          <div class="for-you-art art-news" style="background-image:url('wnc-images/evening-2-all-there-is-with-anderson-cooper-f7afd9.jpg');"></div>
+          <div class="for-you-body">
+            <div class="for-you-eye">5-MIN BRIEFING</div>
+            <div class="for-you-title">Top of the world today, in your voice</div>
+            <div class="for-you-meta">Audio · 5:24</div>
+          </div>
+        </div>
+        <div class="for-you">
+          <div class="for-you-art art-health" style="background-image:url('wnc-images/summary-0-new-covid-variant-what-we-know-about-transmission--1958df.jpg');"></div>
+          <div class="for-you-body">
+            <div class="for-you-eye">EXPLAINER</div>
+            <div class="for-you-title">The new Covid variant in 90 seconds</div>
+            <div class="for-you-meta">Short video · 1:30</div>
+          </div>
+        </div>
+        <div class="for-you">
+          <div class="for-you-art art-sports" style="background-image:url('wnc-images/stories-3-mlb-locks-out-players-amid-owners-push-for-a-salar-ec77fe.jpg');"></div>
+          <div class="for-you-body">
+            <div class="for-you-eye">MARKETS</div>
+            <div class="for-you-title">Why MLB's lockout isn't really about pay</div>
+            <div class="for-you-meta">3 min read</div>
+          </div>
+        </div>
+      </div>
+      <div class="section-head">
+        <span class="section-title">Topics you follow</span>
+      </div>
+      <div class="topics-row">
+        ${MOCK.topics.slice(0,5).map(t => `<span class="topic-chip"><span class="dot"></span>${t}</span>`).join("")}
+      </div>
+      <div style="height: 100px;"></div>
+    </div>
+  `;
+}
+function renderHomeC() {
+  return `
+    <div class="body-scroll">
+      ${renderTopNav("top")}
+      <div class="spotlight">
+        <div class="spotlight-art"${bgImg(MOCK.spotlight.img)}></div>
+        <div class="spotlight-body">
+          <span class="spotlight-eyebrow">${MOCK.spotlight.eyebrow}</span>
+          <div class="spotlight-title">${MOCK.spotlight.title}</div>
+          <div class="spotlight-meta">${MOCK.spotlight.meta}</div>
+          <div class="spotlight-actions">
+            <button class="glass-chip">${ICON.play}<span>Watch · 1:30</span></button>
+            <button class="glass-chip">${ICON.bookmark}<span>Save</span></button>
+          </div>
+        </div>
+      </div>
+      <div class="section-head">
+        <span class="section-title">Stories</span>
+        <span class="section-link">See all</span>
+      </div>
+      <div class="story-carousel">
+        ${MOCK.stories.map(s => `
+          <div class="story">
+            <div class="story-art art-${s.art}"${bgImg(s.img)}>
+              <div class="badge">${ICON.play}<span>${s.dur}</span></div>
+            </div>
+            <div class="story-title">${s.title}</div>
+            <div class="story-meta">${s.eye} · CNN</div>
+          </div>
+        `).join("")}
+      </div>
+      <div class="section-head">
+        <span class="section-title">Topics &amp; people</span>
+      </div>
+      <div class="topics-row">
+        ${MOCK.topics.map(t => `<span class="topic-chip"><span class="dot"></span>${t}</span>`).join("")}
+      </div>
+      <div style="height: 110px;"></div>
+    </div>
+  `;
+}
+
+/* ---------- Morning ---------- */
+function renderMorningGreet() {
+  return `
+    <div class="body-scroll">
+      <div class="greet">
+        <span class="greet-time">Tuesday · 7:42 AM · 56°F · Atlanta</span>
+        <span class="greet-line">Good morning, Sergio.<br/>Here's your 5 minutes.</span>
+        <span class="greet-sub">Heavy news cycle this morning. I'll lead with the new Covid variant data, then walk through the DOJ's Nvidia chip probe.</span>
+      </div>
+      <div style="padding: 6px 22px 0; display:flex; gap:6px; flex-wrap:wrap;">
+        <button class="glass-chip">${ICON.cal}3 stories</button>
+        <button class="glass-chip">${ICON.cast}CarPlay ready</button>
+        <button class="glass-chip">${ICON.snooze}Snooze 15 min</button>
+      </div>
+      <div style="padding: 24px 22px 8px;">
+        <div class="card" style="display:flex; gap:14px; align-items:center;">
+          <div style="width:64px; height:64px; border-radius:14px; background: linear-gradient(160deg, var(--p-accent), #7a0000); display:grid; place-items:center; color:#fff; flex-shrink:0; box-shadow: 0 6px 18px rgba(213,0,0,0.28);">
+            ${ICON.play}
+          </div>
+          <div style="flex:1;">
+            <div class="card-title">Today's briefing</div>
+            <div class="card-meta">5:24 · 3 stories · then a 7-min deep-dive option</div>
+          </div>
+          <button class="play-btn" style="width:44px; height:44px;" data-action="next">${ICON.play}</button>
+        </div>
+      </div>
+      <div style="padding: 14px 22px 0;">
+        <button class="cta-primary" data-action="next">Start briefing</button>
+      </div>
+      <div style="padding: 8px 22px;">
+        <button class="cta-secondary" style="width:100%; background: transparent; border: none; color: var(--p-text-2);" data-action="next">Just give me the headlines</button>
+      </div>
+    </div>
+  `;
+}
+function renderAudioPlayer() {
+  return `
+    <div class="body-scroll">
+      <div style="padding: 8px 22px 4px;">
+        <div class="eyebrow">MORNING BRIEFING</div>
+      </div>
+      <div class="audio-art">
+        <div class="audio-art-bg"></div>
+        <div class="audio-art-rings"></div>
+      </div>
+      <div class="audio-meta">
+        <span class="audio-title">Today's catch-up</span>
+        <span class="audio-sub">Tuesday · 5 min · Tessa, your morning voice</span>
+      </div>
+      <div class="scrubber-wrap">
+        <div class="scrubber"><div class="scrubber-fill"></div><div class="scrubber-knob"></div></div>
+        <div class="scrubber-times"><span>2:08</span><span>−3:16</span></div>
+      </div>
+      <div class="player-controls">
+        <button class="player-icon">${ICON.back15}</button>
+        <button class="play-btn">${ICON.pause}</button>
+        <button class="player-icon">${ICON.fwd30}</button>
+      </div>
+      <div class="chip-row">
+        <button class="glass-chip">${ICON.cast}CarPlay</button>
+        <button class="glass-chip">${ICON.homepod}HomePod</button>
+        <button class="glass-chip">${ICON.snooze}Snooze 30 min</button>
+        <button class="glass-chip">${ICON.cal}Block 5 min · 8 AM</button>
+      </div>
+      <div style="padding: 14px 22px 4px;">
+        <div class="section-title" style="font-size:13px; color: var(--p-text-2); padding: 0 0 6px;">In this briefing</div>
+      </div>
+      <div class="chapters">
+        ${MOCK.brief.chapters.map((c, i) => `
+          <div class="chapter${c.active?' is-active':''}">
+            <span class="chapter-num">${String(i+1).padStart(2,'0')}</span>
+            <span>${c.t}</span>
+            <span class="chapter-time">${c.time}</span>
+          </div>
+        `).join("")}
+      </div>
+      <div style="height:120px;"></div>
+    </div>
+  `;
+}
+function renderSummaryCards() {
+  return `
+    <div class="body-scroll">
+      <div style="padding: 18px 22px 4px;">
+        <div class="eyebrow">3 STORIES TO KNOW</div>
+        <div class="h-2" style="margin-top: 4px;">Today, in 90 seconds each.</div>
+        <div class="muted" style="margin-top: 4px;">Tap "Tell me more" to expand into a deep-dive.</div>
+      </div>
+      <div class="sum-stack">
+        ${MOCK.summary.map(s => `
+          <div class="sum-card">
+            <div class="sum-thumb art-${s.art}"${bgImg(s.img)}></div>
+            <div class="sum-body">
+              <div class="eyebrow" style="font-size:10px;">${s.eye}</div>
+              <div class="sum-title">${s.title}</div>
+              <div class="sum-meta">${s.meta}</div>
+              <div class="sum-actions">
+                <button class="btn-text primary">Tell me more</button>
+                <button class="btn-text">Skip</button>
+              </div>
+            </div>
+          </div>
+        `).join("")}
+      </div>
+      <div style="padding: 14px 22px;">
+        <button class="cta-primary" data-action="next">Done with stories · what's next?</button>
+      </div>
+    </div>
+  `;
+}
+function renderLater() {
+  return `
+    <div class="body-scroll">
+      <div style="padding: 18px 22px 4px;">
+        <div class="eyebrow">FOR LATER TODAY</div>
+        <div class="h-2" style="margin-top: 4px;">Want to dig deeper?</div>
+        <div class="muted" style="margin-top: 4px;">I'll surface these when you have time. Snooze, schedule, or send to a device.</div>
+      </div>
+      <div class="topic-list">
+        ${MOCK.later.map(t => `
+          <div class="topic-row">
+            <div class="topic-art art-${t.art}"${bgImg(t.img)}></div>
+            <div>
+              <div class="topic-name">${t.name}</div>
+              <div class="topic-when">${t.when}</div>
+            </div>
+            <div style="display:flex; gap:6px;">
+              <button class="icon-chip">${ICON.snooze}Snooze</button>
+              <button class="icon-chip">${ICON.cal}Block</button>
+            </div>
+          </div>
+        `).join("")}
+      </div>
+      <div style="padding: 14px 22px;">
+        <button class="cta-primary" data-action="next">All set</button>
+      </div>
+    </div>
+  `;
+}
+function renderAllCaughtUp() {
+  return `
+    <div class="body-scroll">
+      <div class="hero-state">
+        <div class="check">${ICON.check}</div>
+        <h1>You're all caught up.</h1>
+        <p>5 min, 3 stories, 2 things saved for later.<br/>I'll check back in around lunch.</p>
+        <div style="display:flex; gap:8px; justify-content:center;">
+          <button class="glass-chip" data-action="open-concierge">${ICON.spark}Ask the concierge</button>
+          <button class="glass-chip">${ICON.snooze}Snooze updates · 2h</button>
+        </div>
+      </div>
+      <div style="padding: 36px 22px 0;">
+        <div class="section-title" style="font-size:13px; color: var(--p-text-2); padding: 0 0 8px;">Coming later</div>
+        <div class="topic-list">
+          ${MOCK.later.slice(0,2).map(t => `
+            <div class="topic-row">
+              <div class="topic-art art-${t.art}"${bgImg(t.img)}></div>
+              <div>
+                <div class="topic-name">${t.name}</div>
+                <div class="topic-when">${t.when}</div>
+              </div>
+              <button class="icon-chip">${ICON.arrowR}</button>
+            </div>
+          `).join("")}
+        </div>
+      </div>
+    </div>
+  `;
+}
+
+/* ---------- Midday ---------- */
+function renderThreads() {
+  return `
+    <div class="body-scroll">
+      <div style="padding: 18px 22px 4px;">
+        <div class="eyebrow">TODAY · 1:15 PM</div>
+        <div class="h-2" style="margin-top: 4px;">Today's threads</div>
+        <div class="muted" style="margin-top: 4px;">Three stories worth your lunch break. Snooze the rest.</div>
+      </div>
+      <div class="thread-list">
+        ${MOCK.threads.map(t => `
+          <div class="thread">
+            <div class="thread-head">
+              <span class="thread-eye">${t.eye}</span>
+              <button class="icon-chip">${ICON.more}</button>
+            </div>
+            <div class="thread-title">${t.title}</div>
+            <div class="thread-desc">${t.desc}</div>
+            <div class="thread-actions">
+              <button class="btn-text primary" data-action="${t === MOCK.threads[0] ? 'next' : ''}">Open deep-dive</button>
+              <button class="icon-chip">${ICON.snooze}Snooze</button>
+              <button class="icon-chip">${ICON.cal}Block 12 min · 4 PM</button>
+              <button class="icon-chip">${ICON.cast}Send to TV</button>
+            </div>
+          </div>
+        `).join("")}
+      </div>
+      <div style="height:90px;"></div>
+    </div>
+  `;
+}
+function renderInfographic() {
+  const ig = MOCK.infographic;
+  return `
+    <div class="body-scroll">
+      <div style="padding: 14px 22px 6px;">
+        <div class="eyebrow">DEEP DIVE · MULTIMEDIA</div>
+        <div class="h-2" style="margin-top: 4px;">How fast is the new Covid variant spreading?</div>
+      </div>
+      <div class="info-hero">
+        <span class="label">${ig.label}</span>
+        <span class="stat">${ig.stat}</span>
+        <span class="stat-sub">${ig.statSub}</span>
+      </div>
+      <div class="info-grid">
+        <div class="info-tile">
+          <div class="info-tile-h">Emissions trajectory</div>
+          <div class="info-chart">
+            <svg viewBox="0 0 200 60" preserveAspectRatio="none">
+              <defs><linearGradient id="ch1" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="currentColor" stop-opacity="0.5"/><stop offset="1" stop-color="currentColor" stop-opacity="0"/></linearGradient></defs>
+              <path d="M0 50 L20 45 L40 42 L60 38 L80 30 L100 26 L120 18 L140 14 L160 10 L180 8 L200 5 L200 60 L0 60 Z" fill="url(#ch1)" opacity="0.3" color="var(--p-accent)"/>
+              <path d="M0 50 L20 45 L40 42 L60 38 L80 30 L100 26 L120 18 L140 14 L160 10 L180 8 L200 5" stroke="var(--p-accent)" stroke-width="2" fill="none" stroke-linecap="round" stroke-linejoin="round"/>
+              <circle cx="200" cy="5" r="3" fill="var(--p-accent)"/>
+            </svg>
+          </div>
+          <div class="card-meta">Modeled to 2035 baseline</div>
+        </div>
+        <div class="info-tile">
+          <div class="info-tile-h">Signatories</div>
+          <div class="info-map">
+            <svg viewBox="0 0 200 80" preserveAspectRatio="none">
+              <ellipse cx="36" cy="34" rx="22" ry="16" fill="var(--p-accent)" opacity="0.85"/>
+              <ellipse cx="92" cy="28" rx="28" ry="18" fill="var(--p-accent)" opacity="0.7"/>
+              <ellipse cx="148" cy="32" rx="28" ry="20" fill="var(--p-accent)" opacity="0.95"/>
+              <ellipse cx="78" cy="62" rx="20" ry="11" fill="var(--p-accent)" opacity="0.6"/>
+              <ellipse cx="160" cy="62" rx="14" ry="10" fill="var(--p-accent)" opacity="0.5"/>
+              <circle cx="120" cy="20" r="3" fill="#fff" stroke="var(--p-accent)" stroke-width="1.5"/>
+            </svg>
+          </div>
+          <div class="card-meta">28 yes · 3 abstain</div>
+        </div>
+      </div>
+      <div class="info-facts">
+        ${ig.facts.map(f => `<div class="fact-row"><span class="num">${f.num}</span><span>${f.body}</span></div>`).join("")}
+      </div>
+      <div class="cited">${ICON.globe}<span>${ig.cited}</span></div>
+      <div style="padding: 14px 22px;">
+        <button class="cta-primary" data-action="next">Read the full story</button>
+      </div>
+      <div style="height:80px;"></div>
+    </div>
+  `;
+}
+function articleInner() {
+  const a = MOCK.article;
+  return `
+    <div class="article-hero art-news">
+      <span class="article-eyebrow">${a.eye}</span>
+    </div>
+    <div class="article-meta">${a.meta.map(m => `<span>${m}</span>`).join("<span>·</span>")}</div>
+    <div class="article-title">${a.title}</div>
+    <div class="article-body">${a.body.map(p => `<p>${p}</p>`).join("")}</div>
+    <div class="article-quote">"${a.quote}"</div>
+    <div class="article-body">${a.body2.map(p => `<p>${p}</p>`).join("")}</div>
+    <div class="cited">${ICON.globe}<span>${a.cited}</span></div>
+  `;
+}
+function renderArticle() {
+  return `
+    <div class="body-scroll">
+      ${articleInner()}
+      <div style="padding: 14px 22px;">
+        <button class="cta-primary" data-action="next">Save / Send to device</button>
+      </div>
+      <div style="height:90px;"></div>
+    </div>
+  `;
+}
+function renderSaveSheet() {
+  return `
+    <div class="body-scroll" style="filter: blur(2px) brightness(0.95); pointer-events: none;">
+      ${articleInner()}
+      <div style="height:160px;"></div>
+    </div>
+    <div class="save-sheet">
+      <div class="save-card">
+        <div class="save-grab"></div>
+        <div style="padding: 0 14px 8px;">
+          <div class="h-3">Save & continue</div>
+          <div class="muted" style="font-size:12px; margin-top:2px;">Past 1.5°C for the first full year</div>
+        </div>
+        <div class="save-list">
+          <button class="save-row">
+            <span class="ic">${ICON.bookmark}</span>
+            <span>Save to library<div class="meta">Read anywhere, offline</div></span>
+            <span style="color:var(--p-text-3);">${ICON.arrowR}</span>
+          </button>
+          <button class="save-row">
+            <span class="ic">${ICON.cal}</span>
+            <span>Watch later · 4:30 PM<div class="meta">Block 12 min in your calendar</div></span>
+            <span style="color:var(--p-text-3);">${ICON.arrowR}</span>
+          </button>
+          <button class="save-row">
+            <span class="ic">${ICON.tv}</span>
+            <span>Send to Apple TV<div class="meta">Living Room · ready</div></span>
+            <span style="color:var(--p-text-3);">${ICON.arrowR}</span>
+          </button>
+          <button class="save-row">
+            <span class="ic">${ICON.homepod}</span>
+            <span>Listen on HomePod<div class="meta">Kitchen · paused</div></span>
+            <span style="color:var(--p-text-3);">${ICON.arrowR}</span>
+          </button>
+          <button class="save-row">
+            <span class="ic">${ICON.share}</span>
+            <span>Share<div class="meta">Messages, Mail, Notes…</div></span>
+            <span style="color:var(--p-text-3);">${ICON.arrowR}</span>
+          </button>
+        </div>
+      </div>
+    </div>
+  `;
+}
+
+/* ---------- Evening ---------- */
+function renderEveningGrid() {
+  return `
+    <div class="body-scroll">
+      <div style="padding: 18px 22px 4px;">
+        <div class="eyebrow">9:24 PM · WIND DOWN</div>
+        <div class="h-2" style="margin-top: 4px; color: var(--p-text);">Lean back tonight.</div>
+        <div class="muted" style="margin-top: 4px; color: var(--p-text-2);">A documentary, a live channel, a podcast, a series — all picked from today's threads.</div>
+      </div>
+      <div class="lean-grid">
+        ${MOCK.evening.map((c, i) => `
+          <div class="lean-card art-${c.art}"${bgImg(c.img)} data-action="${i===0?'next':''}">
+            <div class="body">
+              <span class="label">${c.kind}</span>
+              <div class="title">${c.title}</div>
+              <div class="meta">${c.meta}</div>
+            </div>
+          </div>
+        `).join("")}
+      </div>
+      <div style="padding: 14px 22px 6px; display:flex; gap:8px; flex-wrap:wrap;">
+        <button class="glass-chip">${ICON.tv}Cast all to Apple TV</button>
+        <button class="glass-chip">${ICON.snooze}Wind-down mode</button>
+      </div>
+      <div style="height:90px;"></div>
+    </div>
+  `;
+}
+function renderDocDetail() {
+  const d = MOCK.doc;
+  return `
+    <div class="body-scroll">
+      <div class="doc-hero art-${d.art || 'culture'}"${bgImg(d.img)}>
+        <div class="doc-hero-body">
+          <div class="doc-meta">${d.meta.map(m => `<span>${m}</span>`).join("<span>·</span>")}</div>
+          <div class="doc-title">${d.title}</div>
+        </div>
+      </div>
+      <div style="padding: 0 22px 8px; display:flex; gap:8px;">
+        <button class="cta-primary" style="height:46px; flex:0 0 auto; padding:0 20px;">${ICON.play} <span style="margin-left:6px;">Play</span></button>
+        <button class="cta-secondary" style="height:46px; padding:0 14px;">${ICON.cast}</button>
+        <button class="cta-secondary" style="height:46px; padding:0 14px;">${ICON.bookmark}</button>
+      </div>
+      <div class="cast-row">
+        <button class="glass-chip">${ICON.tv}Cast to Living Room</button>
+        <button class="glass-chip">${ICON.cal}Continue tomorrow · 9 PM</button>
+      </div>
+      <div style="padding: 14px 22px 8px;">
+        <div class="h-3">About</div>
+        <p class="muted" style="margin-top: 6px; line-height: 1.5;">${d.desc}</p>
+      </div>
+      <div style="padding: 0 22px 8px;">
+        <div class="h-3">Why this, tonight</div>
+        <div class="thread-list" style="padding: 8px 0 0;">
+          <div class="thread">
+            <div class="thread-eye">CONNECTED TO TODAY</div>
+            <div class="thread-desc">You followed the new Covid variant this morning. This doc steps off the news desk and into Maceo Parker's six-decade run — from church halls to Fela's Lagos — letting you wind down without leaving the week behind.</div>
+          </div>
+        </div>
+      </div>
+      <div style="padding: 0 22px 0;">
+        <div class="h-3">Up next</div>
+        <div class="for-you-row">
+          <div class="for-you" style="flex-basis:200px;">
+            <div class="for-you-art art-news"></div>
+            <div class="for-you-body">
+              <div class="for-you-eye">LIVE</div>
+              <div class="for-you-title">Watch: Evening world report</div>
+              <div class="for-you-meta">CNN · on now</div>
+            </div>
+          </div>
+          <div class="for-you" style="flex-basis:200px;">
+            <div class="for-you-art art-econ"></div>
+            <div class="for-you-body">
+              <div class="for-you-eye">PODCAST</div>
+              <div class="for-you-title">The Indicator: this week</div>
+              <div class="for-you-meta">22 min</div>
+            </div>
+          </div>
+        </div>
+      </div>
+      <div style="padding: 14px 22px;">
+        <button class="cta-primary" data-action="next">Watch live channel instead</button>
+      </div>
+      <div style="height:80px;"></div>
+    </div>
+  `;
+}
+function renderLiveChannel() {
+  return `
+    <div class="vshort"></div>
+    <div class="vshort-rail">
+      <button class="vshort-rail-btn">${ICON.follow}</button>
+      <button class="vshort-rail-btn">${ICON.volume}</button>
+      <button class="vshort-rail-btn">${ICON.share}</button>
+      <button class="vshort-rail-btn">${ICON.cast}</button>
+    </div>
+    <div class="vshort-overlay">
+      <div class="net">
+        <span class="dot"></span>
+        <span>CNN · Evening world report</span>
+        <span style="opacity:0.7;">· 12.4k watching</span>
+      </div>
+      <div class="vshort-headline">Inside the late-night talks that broke the climate deadlock.</div>
+      <div class="vshort-actions">
+        <button class="glass-chip">${ICON.play}Watch full · 14:22</button>
+        <button class="glass-chip">${ICON.cast}Cast to Apple TV</button>
+        <button class="glass-chip">${ICON.snooze}Tomorrow morning</button>
+      </div>
+    </div>
+    <div class="vshort-scrubber"><div class="vshort-scrubber-fill"></div></div>
+  `;
+}
+
+/* ---------- Concierge ---------- */
+function conciergeContext() {
+  switch (state.flow) {
+    case "morning":
+      return {
+        greeting: "Want to dig in further?",
+        sub: "I'm focused on this morning's three stories. Ask me to expand any of them.",
+        chips: ["Expand the new Covid variant story", "What's in the Nvidia chip probe?", "Skip Sports today", "Set my evening to lean-back"],
+        thread: [
+          { who:"bot", text: "Morning. Your 5-minute briefing is ready when you are. Want me to lead with markets instead?" },
+        ],
+      };
+    case "midday":
+      return {
+        greeting: "Got 10 minutes? Let's go deeper.",
+        sub: "I can pull the timeline, the stakeholders, or the policy text for any thread.",
+        chips: ["Show me the policy text", "Who pushed back?", "Send this to my Apple TV", "Block 12 min · 4 PM"],
+        thread: [
+          { who:"bot", text: "I lined up three deep-dives for lunch. Pick one and I'll keep the rest snoozed until tomorrow." },
+        ],
+      };
+    case "evening":
+      return {
+        greeting: "Lean back. I've got something for tonight.",
+        sub: "Tied to today's threads, paced for the couch.",
+        chips: ["Cast doc to Apple TV", "Pick something lighter", "Tomorrow morning, just headlines", "Set Wind-down mode"],
+        thread: [
+          { who:"bot", text: "A documentary and a podcast follow on from this morning's Covid variant thread. Want me to start Maceo: The Funk, The Horn, The Life on the TV?" },
+        ],
+      };
+    case "onboarding":
+      return {
+        greeting: "Hi, I'm your concierge.",
+        sub: "Once you finish set-up, I'll pace your day around what you actually want to know.",
+        chips: ["What can you do?", "Show me a sample morning", "How do snooze & block work?", "Privacy"],
+        thread: [
+          { who:"bot", text: "I learn from your taps and snoozes — never from your inbox. We can change that anytime." },
+        ],
+      };
+    case "home":
+    default:
+      return {
+        greeting: "How can I help?",
+        sub: "Ask anything. I'll keep it short and link to where I got it.",
+        chips: MOCK.prompts[state.variant] || MOCK.prompts.C,
+        thread: [
+          { who:"bot", text: "Hello. Want a 6-minute morning catch-up, or jump into a specific topic?" },
+        ],
+      };
+  }
+}
+function renderConcierge() {
+  const c = conciergeContext();
+  return `
+    <div class="concierge-grab"></div>
+    <div class="concierge-head">
+      <div class="concierge-greet">
+        <h3>${c.greeting}</h3>
+        <p>${c.sub}</p>
+      </div>
+      <button class="concierge-close" data-action="close-concierge">${ICON.x}</button>
+    </div>
+    <div class="concierge-body">
+      ${c.thread.map(m => `<div class="bubble ${m.who==='user'?'bubble-user':'bubble-bot'}">${m.text}</div>`).join("")}
+      <div class="suggest-row">
+        ${c.chips.map(t => `<button class="glass-chip">${ICON.spark}${t}</button>`).join("")}
+      </div>
+    </div>
+    <div class="concierge-input">
+      <div class="input-pill">
+        <input placeholder="Ask the concierge…" />
+        <button class="mic-btn">${ICON.mic}</button>
+        <button class="send-btn">${ICON.send}</button>
+      </div>
+    </div>
+  `;
+}
+
+/* ============================================================ v2 screens
+   Search · Saved · Settings — composed entirely from existing tokens.
+   Filtering is intentionally lightweight (substring match across the same
+   MOCK entries that power Home/Morning/Midday) so the prototype stays in
+   a single file with no extra fixtures. */
+
+const TOPIC_OPTIONS = [
+  { id: "world",    label: "World" },
+  { id: "politics", label: "Politics" },
+  { id: "business", label: "Business" },
+  { id: "markets",  label: "Markets" },
+  { id: "tech",     label: "Tech & AI" },
+  { id: "climate",  label: "Climate" },
+  { id: "sports",   label: "Sports" },
+  { id: "culture",  label: "Culture" },
+  { id: "health",   label: "Health" },
+  { id: "science",  label: "Science" },
+];
+
+function searchMatch(q) {
+  if (!q) return [];
+  const needle = q.toLowerCase();
+  const hits = [];
+  MOCK.stories.forEach(s => {
+    if ((s.title + " " + s.eye).toLowerCase().includes(needle)) {
+      hits.push({ eye: s.eye, title: s.title, meta: s.dur ? `${s.dur} read · CNN` : "CNN", art: s.art, img: s.img });
+    }
+  });
+  MOCK.summary.forEach(s => {
+    if ((s.title + " " + s.eye).toLowerCase().includes(needle)) {
+      hits.push({ eye: s.eye, title: s.title, meta: s.meta || "CNN", art: s.art, img: s.img });
+    }
+  });
+  if (MOCK.spotlight && (MOCK.spotlight.title || "").toLowerCase().includes(needle)) {
+    hits.unshift({ eye: MOCK.spotlight.eyebrow || "TOP", title: MOCK.spotlight.title, meta: MOCK.spotlight.meta || "CNN", art: "news", img: MOCK.spotlight.img });
+  }
+  return hits;
+}
+
+function renderSearch() {
+  const q = state.searchQuery || "";
+  const results = searchMatch(q);
+  const recent = (MOCK.topics || []).slice(0, 6);
+  const trending = (MOCK.topics || []).slice(0, 5);
+
+  const fieldRight = q
+    ? `<button class="clear" data-action="search-clear" aria-label="Clear">${ICON.x}</button>`
+    : `<button class="clear" data-action="search-voice" aria-label="Voice search" style="background:transparent;color:var(--p-text-3);">${ICON.mic}</button>`;
+
+  const queryBlock = q ? `
+    <div class="search-section-h"><span class="label">${results.length} result${results.length === 1 ? "" : "s"} for "${q}"</span></div>
+    <div class="search-results">
+      ${results.length === 0
+        ? `<div class="muted" style="padding:24px 0;text-align:center;">No matches in today's stories. Try the Concierge for a deeper look.</div>`
+        : results.map(r => `
+            <div class="search-result">
+              <div class="thumb art-${r.art || "news"}"${bgImg(r.img)}></div>
+              <div class="body">
+                <div class="eye">${r.eye}</div>
+                <div class="title">${r.title}</div>
+                <div class="meta">${r.meta}</div>
+              </div>
+            </div>
+          `).join("")}
+    </div>
+  ` : `
+    <div class="search-section-h">
+      <span class="label">Recent</span>
+      <button class="clear-all" data-action="noop">Clear all</button>
+    </div>
+    <div class="search-recent">
+      ${recent.map(t => `<button class="chip" data-action="search-set-query" data-query="${t}">${ICON.clock}${t}</button>`).join("")}
+    </div>
+    <div class="search-section-h"><span class="label">Trending today</span></div>
+    <div class="search-trending">
+      ${trending.map((t, i) => `
+        <button class="trend-row" data-action="search-set-query" data-query="${t}" style="border:0;background:transparent;width:100%;text-align:left;cursor:pointer;">
+          <div class="rank">${String(i + 1).padStart(2, "0")}</div>
+          <div class="body">
+            <div class="title">${t}</div>
+            <div class="sub">${Math.max(3, 18 - i * 3)} stories · trending</div>
+          </div>
+          <div class="arrow">${ICON.trend}</div>
+        </button>
+      `).join("")}
+    </div>
+  `;
+
+  return `
+    <div class="screen-head">
+      <h1>Search</h1>
+      <button class="head-action" data-action="open-concierge" aria-label="Ask the concierge">${ICON.spark}</button>
+    </div>
+    <div class="search-field">
+      <span class="lead">${ICON.search}</span>
+      <input value="${q.replace(/"/g, '&quot;')}" placeholder="Search stories, topics, people" />
+      ${fieldRight}
+    </div>
+    ${queryBlock}
+  `;
+}
+
+/* ---------- Saved ---------- */
+
+function savedTabs(active) {
+  const tabs = [
+    { id:"all",         label:"All" },
+    { id:"articles",    label:"Articles" },
+    { id:"audio",       label:"Audio" },
+    { id:"documentary", label:"Documentary" },
+  ];
+  return `
+    <div class="saved-tabs" role="tablist">
+      ${tabs.map(t => `<button class="saved-tab" role="tab" data-action="saved-set-tab" data-tab="${t.id}" aria-pressed="${t.id === active}">${t.label}</button>`).join("")}
+    </div>
+  `;
+}
+
+function savedItems() {
+  const items = [];
+  (MOCK.summary || []).forEach(s => items.push({
+    kind: "Article", eye: s.eye, title: s.title, meta: s.meta || "Saved today", art: s.art, img: s.img,
+  }));
+  (MOCK.threads || []).slice(0, 2).forEach(t => items.push({
+    kind: "Article", eye: t.eye, title: t.title, meta: "Long read · 6 min", art: "news", img: t.img,
+  }));
+  if (MOCK.doc) items.push({
+    kind: "Documentary", eye: MOCK.doc.eye || "DOCUMENTARY", title: MOCK.doc.title,
+    meta: (MOCK.doc.meta || []).slice(0, 2).join(" · "), art: MOCK.doc.art || "culture", img: MOCK.doc.img,
+  });
+  return items;
+}
+
+function renderSavedShelf() {
+  const items = savedItems();
+  return `
+    <div class="screen-head">
+      <h1>Saved</h1>
+      <button class="head-action" data-action="next" aria-label="See empty state">${ICON.more}</button>
+    </div>
+    ${savedTabs(state.savedTab)}
+    <div class="saved-list">
+      ${items.map(it => `
+        <article class="saved-card">
+          <div class="thumb art-${it.art || "news"}"${bgImg(it.img)}></div>
+          <div class="body">
+            <div class="eye">${it.eye}</div>
+            <div class="title">${it.title}</div>
+            <div class="meta">${it.kind}<span class="dot"></span>${it.meta}</div>
+          </div>
+          <button class="bookmark" aria-label="Remove from saved">${ICON.bookmarkFill}</button>
+        </article>
+      `).join("")}
+    </div>
+  `;
+}
+
+function renderSavedEmpty() {
+  return `
+    <div class="screen-head">
+      <h1>Saved</h1>
+      <button class="head-action" data-action="goto-saved" aria-label="See populated state">${ICON.bookmark}</button>
+    </div>
+    ${savedTabs("all")}
+    <div class="saved-empty">
+      <div class="icon">${ICON.bookmark}</div>
+      <h3>Nothing saved yet</h3>
+      <p>Bookmark stories, briefings, and documentaries to read or watch them later — even offline.</p>
+      <button class="cta-primary" style="position:static;width:auto;padding:0 22px;" data-action="goto-home">Browse Home</button>
+    </div>
+  `;
+}
+
+/* ---------- Settings ---------- */
+
+function renderSettingsHome() {
+  const themeSeg = ["light","dark","system"].map(m =>
+    `<button data-action="set-theme-mode" data-mode="${m}" aria-pressed="${state.themeMode === m}">${m[0].toUpperCase() + m.slice(1)}</button>`
+  ).join("");
+
+  return `
+    <div class="screen-head"><h1>Settings</h1></div>
+    <div class="settings-pad">
+      <div class="settings-profile">
+        <div class="avatar">S</div>
+        <div class="who">
+          <div class="name">Sara Merino</div>
+          <div class="sub">sara@concierge.cnn · Atlanta, GA</div>
+        </div>
+        <button class="edit">Edit</button>
+      </div>
+
+      <div class="settings-section">
+        <h4>Personalization</h4>
+        <div class="settings-list">
+          <button class="settings-row" data-action="goto-settings-topics">
+            <span class="lead">${ICON.topics}</span>
+            <span class="center">
+              <span class="label">Topics</span>
+              <span class="sub">${state.settingsTopics.size} selected</span>
+            </span>
+            <span class="trail">${ICON.chevR}</span>
+          </button>
+          <button class="settings-row">
+            <span class="lead">${ICON.briefT}</span>
+            <span class="center">
+              <span class="label">Briefing time</span>
+              <span class="sub">Daily catch-up alarm</span>
+            </span>
+            <span class="trail">7:00 AM ${ICON.chevR}</span>
+          </button>
+          <button class="settings-row">
+            <span class="lead">${ICON.voice}</span>
+            <span class="center">
+              <span class="label">Voice</span>
+              <span class="sub">Used for audio briefings</span>
+            </span>
+            <span class="trail">Anchor — Default ${ICON.chevR}</span>
+          </button>
+        </div>
+      </div>
+
+      <div class="settings-section">
+        <h4>Notifications</h4>
+        <div class="settings-list">
+          <button class="settings-row" data-action="goto-settings-notifications">
+            <span class="lead">${ICON.bell}</span>
+            <span class="center">
+              <span class="label">Notifications</span>
+              <span class="sub">${Object.values(state.notifPrefs).filter(Boolean).length} of 3 enabled</span>
+            </span>
+            <span class="trail">${ICON.chevR}</span>
+          </button>
+        </div>
+      </div>
+
+      <div class="settings-section">
+        <h4>Appearance</h4>
+        <div class="settings-list">
+          <div class="settings-row" style="cursor:default;">
+            <span class="lead">${state.themeMode === "dark" ? ICON.moon : ICON.sun}</span>
+            <span class="center">
+              <span class="label">Theme</span>
+              <span class="sub">Affects the in-phone surface</span>
+            </span>
+            <span class="trail" style="min-width:0;"></span>
+          </div>
+          <div class="settings-row" style="grid-template-columns:1fr;cursor:default;padding-top:0;">
+            <div class="theme-seg">${themeSeg}</div>
+          </div>
+        </div>
+      </div>
+
+      <div class="settings-section">
+        <h4>Account</h4>
+        <div class="settings-list">
+          <button class="settings-row danger">
+            <span class="lead">${ICON.signout}</span>
+            <span class="center">
+              <span class="label">Sign out</span>
+            </span>
+            <span class="trail">${ICON.chevR}</span>
+          </button>
+        </div>
+      </div>
+    </div>
+  `;
+}
+
+function renderSettingsTopics() {
+  return `
+    <div class="screen-head" style="gap:12px;">
+      <div style="display:flex;align-items:center;gap:8px;flex:1;">
+        <button class="head-action" data-action="settings-back" aria-label="Back" style="transform:rotate(180deg);">${ICON.chevR}</button>
+        <h1 style="font-size:24px;">Topics</h1>
+      </div>
+      <button class="head-action" data-action="settings-back" aria-label="Done" style="background:var(--p-accent);color:#fff;width:auto;padding:0 14px;border-radius:100px;font-size:13px;font-weight:700;">Done</button>
+    </div>
+    <div style="padding:0 22px 12px;">
+      <p class="muted" style="margin:0 0 14px;">Pick topics you want to see across Home, the morning catch-up, and notifications. Tap to toggle.</p>
+      <div class="chip-grid">
+        ${TOPIC_OPTIONS.map(t => `
+          <button class="pick" data-action="toggle-topic" data-topic="${t.id}" aria-pressed="${state.settingsTopics.has(t.id)}">${t.label}</button>
+        `).join("")}
+      </div>
+    </div>
+  `;
+}
+
+function renderSettingsNotifications() {
+  const rows = [
+    { id:"breaking", label:"Breaking news",       sub:"Push the moment something big happens" },
+    { id:"daily",    label:"Daily brief ready",   sub:"When your morning catch-up is generated" },
+    { id:"weekend",  label:"Weekend digest",      sub:"Saturday a.m., the week in 5 minutes" },
+  ];
+  return `
+    <div class="screen-head" style="gap:12px;">
+      <div style="display:flex;align-items:center;gap:8px;flex:1;">
+        <button class="head-action" data-action="settings-back" aria-label="Back" style="transform:rotate(180deg);">${ICON.chevR}</button>
+        <h1 style="font-size:24px;">Notifications</h1>
+      </div>
+    </div>
+    <div class="settings-section" style="margin-top:6px;">
+      <div class="settings-list">
+        ${rows.map(r => `
+          <div class="settings-row" style="cursor:default;">
+            <span class="lead">${ICON.bell}</span>
+            <span class="center">
+              <span class="label">${r.label}</span>
+              <span class="sub">${r.sub}</span>
+            </span>
+            <button class="row-toggle" data-action="toggle-notif" data-key="${r.id}" aria-pressed="${state.notifPrefs[r.id] ? "true" : "false"}" aria-label="Toggle ${r.label}"></button>
+          </div>
+        `).join("")}
+        <div class="quiet-row">
+          <div class="time"><span class="lab">Quiet from</span><span class="val">10:00 PM</span></div>
+          <div class="arrow">${ICON.arrowR}</div>
+          <div class="time" style="text-align:right;"><span class="lab" style="text-align:right;">Quiet until</span><span class="val">7:00 AM</span></div>
+        </div>
+      </div>
+    </div>
+  `;
+}
+
+/* ---------- Wire-up ---------- */
+function wire() {
+  document.querySelectorAll('#segFlow button').forEach(b => {
+    b.addEventListener('click', () => setFlow(b.dataset.flow));
+  });
+  document.querySelectorAll('#segVariant button').forEach(b => {
+    b.addEventListener('click', () => {
+      if (state.flow !== "home") setFlow("home");
+      setVariant(b.dataset.variant);
+    });
+  });
+  document.getElementById("btnPrev").addEventListener('click', () => setStep(state.step - 1));
+  document.getElementById("btnNext").addEventListener('click', () => setStep(state.step + 1));
+  document.getElementById("tglConcierge").addEventListener('click', () => setConcierge(!state.concierge));
+  document.getElementById("tglTheme").addEventListener('click', () => setTheme(state.theme === "light" ? "dark" : "light"));
+  document.getElementById("btnReset").addEventListener('click', () => {
+    Object.values(KEYS).forEach(k => localStorage.removeItem(k));
+    state.flow = "morning"; state.step = 0; state.variant = "C"; state.concierge = false; state.theme = "light";
+    // v2: reset in-memory state too
+    state.savedTab = "all";
+    state.searchQuery = "Covid";
+    state.settingsTopics = new Set(["climate", "markets", "tech"]);
+    state.notifPrefs = { breaking: true, daily: true, weekend: false };
+    state.themeMode = "light";
+    render();
+  });
+
+  // Tab pills — each maps to a real flow in v2 (Home / Search / Saved / Settings).
+  const TAB_TO_FLOW = { home: "home", search: "search", saved: "saved", settings: "settings" };
+  document.querySelectorAll('.tab-btn').forEach(b => {
+    b.addEventListener('click', () => {
+      const flow = TAB_TO_FLOW[b.dataset.tab];
+      if (flow) setFlow(flow);
+    });
+  });
+
+  // Concierge open
+  document.getElementById("btnConcierge").addEventListener('click', () => setConcierge(true));
+  document.getElementById("scrim").addEventListener('click', () => setConcierge(false));
+
+  // Delegated body actions
+  document.getElementById("body").addEventListener('click', (e) => {
+    const t = e.target.closest('[data-action]');
+    if (!t) return;
+    const a = t.dataset.action;
+    if (a === "next") setStep(state.step + 1);
+    else if (a === "open-concierge") setConcierge(true);
+    else if (a === "close-concierge") setConcierge(false);
+    else if (a === "skip-onboarding") { setFlow("home"); }
+    else if (a === "finish-onboarding") { setFlow("morning"); }
+    // v2: tab + flow shortcuts
+    else if (a === "goto-search")   { setFlow("search"); }
+    else if (a === "goto-saved")    { setFlow("saved"); }
+    else if (a === "goto-settings") { setFlow("settings"); }
+    else if (a === "goto-home")     { setFlow("home"); }
+    // v2: Search
+    else if (a === "search-set-query") { state.searchQuery = t.dataset.query || ""; render(); }
+    else if (a === "search-clear")     { state.searchQuery = ""; render(); }
+    else if (a === "search-voice")     { /* no-op visual */ }
+    // v2: Saved
+    else if (a === "saved-set-tab") {
+      state.savedTab = t.dataset.tab || "all";
+      document.querySelectorAll('.saved-tab').forEach(x => x.setAttribute('aria-pressed', x.dataset.tab === state.savedTab));
+    }
+    // v2: Settings navigation between the 3 screens via flow.step
+    else if (a === "goto-settings-topics")        { state.flow = "settings"; setStep(1); }
+    else if (a === "goto-settings-notifications") { state.flow = "settings"; setStep(2); }
+    else if (a === "settings-back")               { setStep(0); }
+    else if (a === "toggle-topic") {
+      const id = t.dataset.topic;
+      if (state.settingsTopics.has(id)) state.settingsTopics.delete(id);
+      else state.settingsTopics.add(id);
+      t.setAttribute('aria-pressed', state.settingsTopics.has(id) ? "true" : "false");
+    }
+    else if (a === "toggle-notif") {
+      const k = t.dataset.key;
+      state.notifPrefs[k] = !state.notifPrefs[k];
+      t.setAttribute('aria-pressed', state.notifPrefs[k] ? "true" : "false");
+    }
+    else if (a === "set-theme-mode") {
+      const m = t.dataset.mode || "light";
+      state.themeMode = m;
+      const effective = m === "system"
+        ? (window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches ? "dark" : "light")
+        : m;
+      setTheme(effective);
+      render();
+    }
+  });
+  document.getElementById("concierge").addEventListener('click', (e) => {
+    const t = e.target.closest('[data-action]');
+    if (!t) return;
+    if (t.dataset.action === "close-concierge") setConcierge(false);
+  });
+
+  // Keyboard nav
+  document.addEventListener('keydown', (e) => {
+    if (e.target.tagName === "INPUT") return;
+    if (e.key === "ArrowLeft") setStep(state.step - 1);
+    if (e.key === "ArrowRight") setStep(state.step + 1);
+    if (e.key === "Escape" && state.concierge) setConcierge(false);
+    if (e.key.toLowerCase() === "c") setConcierge(!state.concierge);
+  });
+
+  // Floating controls (PWA standalone)
+  document.getElementById("floatingControls").addEventListener('click', () => {
+    const r = document.querySelector('.rail');
+    if (!r) return;
+    const visible = r.style.display !== "none";
+    if (visible) {
+      r.style.position = "fixed";
+      r.style.left = "0"; r.style.top = "0"; r.style.bottom = "0";
+      r.style.width = "min(86vw, 360px)"; r.style.height = "100vh";
+      r.style.display = "block";
+      r.style.zIndex = "100";
+      r.style.boxShadow = "0 0 60px rgba(0,0,0,0.4)";
+    }
+  });
+}
+
+/* ---------- Boot ---------- */
+wire();
+render();
+</script>
+</body>
+</html>
